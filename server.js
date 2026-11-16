@@ -16,6 +16,7 @@ function isStrongPassword(password) {
 }
 
 app.post('/register', async (req, res) => {
+ try {
   const email = (req.body.email || '').trim().toLowerCase();
   const password = req.body.password || '';
 
@@ -34,9 +35,14 @@ app.post('/register', async (req, res) => {
   const hash = await bcrypt.hash(password, 10);
   await pool.query('INSERT INTO users (email, password) VALUES ($1, $2)', [email, hash]);
   res.status(201).json({ message: 'Account created! You can now log in.' });
+  } catch(err){
+    console.error('Regstration error:', err);
+    res.status(500).json({ message: 'Internal server error.'});
+  }
 });
 
 app.post('/login', async (req, res) => {
+ try{
   const email = (req.body.email || '').trim().toLowerCase();
   const password = req.body.password || '';
 
@@ -45,6 +51,10 @@ app.post('/login', async (req, res) => {
     return res.status(401).json({ message: 'Invalid email or password.' });
   }
   res.json({ message: 'Logged in!' });
+ } catch (err){
+   console.error('Login error:', err);
+   res.status(500).json({ message: 'Internal server error.' });
+ }
 });
 
 app.listen(5001, () => console.log('Server running on http://localhost:5001'));
