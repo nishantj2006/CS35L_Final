@@ -1,22 +1,216 @@
 import { useState } from 'react';
+import { HoopsProvider, useHoops } from './context/HoopsContext';
+import Navbar from './components/Navbar';
+import CourtFilter from './components/CourtFilter';
+import MatchCard from './components/MatchCard';
+import MatchDetailModal from './components/MatchDetailModal';
+import CreateMatchModal from './components/CreateMatchModal';
+import InviteFriendsModal from './components/InviteFriendsModal';
+import NotificationModal from './components/NotificationModal';
+import FriendsModal from './components/FriendsModal';
 import AuthForm from './components/AuthForm';
 import './App.css';
 
-function App() {
-  const [mode, setMode] = useState('register');
+function HoopsDashboard() {
+  const { currentUser, matches } = useHoops();
+
+  // Filters & Search
+  const [selectedCategory, setSelectedCategory] = useState('All Courts');
+  const [selectedCourt, setSelectedCourt] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [openOnly, setOpenOnly] = useState(false);
+
+  // Modals state
+  const [activeMatch, setActiveMatch] = useState(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showInviteModalMatch, setShowInviteModalMatch] = useState(null);
+  const [showNotificationModal, setShowNotificationModal] = useState(false);
+  const [showFriendsModal, setShowFriendsModal] = useState(false);
+
+  function handleSelectCategory(cat) {
+    setSelectedCategory(cat);
+    setSelectedCourt('All');
+  }
+
+  // Filter logic
+  const filteredMatches = matches.filter((match) => {
+    if (selectedCategory !== 'All Courts' && match.locationCategory !== selectedCategory) {
+      return false;
+    }
+
+    if (selectedCourt !== 'All' && match.court !== selectedCourt) {
+      return false;
+    }
+
+    if (openOnly && match.confirmedPlayers.length >= match.maxPlayers) {
+      return false;
+    }
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const matchTitle = match.title.toLowerCase();
+      const matchCourt = match.court.toLowerCase();
+      const hostName = match.host.name.toLowerCase();
+      if (!matchTitle.includes(q) && !matchCourt.includes(q) && !hostName.includes(q)) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  return (
+    <div className="hoops-app">
+      <Navbar
+        onOpenCreate={() => setShowCreateModal(true)}
+        onOpenNotifications={() => setShowNotificationModal(true)}
+        onOpenFriends={() => setShowFriendsModal(true)}
+      />
+
+      <main className="hoops-container">
+        <div className="hero-banner">
+          <div className="hero-content">
+            <h2 className="hero-title">Welcome back, {currentUser?.name || 'Bruin'}! 🏀</h2>
+            <p className="hero-subtitle">
+              Join live pickup runs across 3 Wooden Center courts, 2 Hitch courts, SAC, and Sunset Rec, or host your own match and invite friends.
+            </p>
+          </div>
+          <div className="hero-stats">
+            <div className="stat-card">
+              <span className="stat-num">{matches.length}</span>
+              <span className="stat-label">Active Runs</span>
+            </div>
+            <div className="stat-card">
+              <span className="stat-num">
+                {matches.reduce((acc, m) => acc + m.confirmedPlayers.length, 0)}
+              </span>
+              <span className="stat-label">Ballers Playing</span>
+            </div>
+          </div>
+        </div>
+
+        <CourtFilter
+          selectedCategory={selectedCategory}
+          onSelectCategory={handleSelectCategory}
+          selectedCourt={selectedCourt}
+          onSelectCourt={setSelectedCourt}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          openOnly={openOnly}
+          onToggleOpenOnly={setOpenOnly}
+        />
+
+        <div className="matches-feed-header">
+          <h3 className="section-title">
+            Upcoming Pickup Games ({filteredMatches.length})
+          </h3>
+          <span className="court-filter-indicator">
+            Filtering: <strong>{selectedCourt !== 'All' ? selectedCourt : selectedCategory}</strong>
+          </span>
+        </div>
+
+        {filteredMatches.length === 0 ? (
+          <div className="empty-matches-card">
+            <div className="empty-icon">🏀</div>
+            <h3>No pickup games match your current filter.</h3>
+            <p>Be the captain and set up the first run for your squad!</p>
+            <button className="btn btn-gold" onClick={() => setShowCreateModal(true)}>
+              + Host a Match at this Court
+            </button>
+          </div>
+        ) : (
+          <div className="matches-grid">
+            {filteredMatches.map((match) => (
+              <MatchCard
+                key={match.id}
+                match={match}
+                onSelectMatch={(m) => setActiveMatch(m)}
+                onOpenInvite={(m) => setShowInviteModalMatch(m)}
+              />
+            ))}
+          </div>
+        )}
+      </main>
+
+      {activeMatch && (
+        <MatchDetailModal
+          match={matches.find((m) => m.id === activeMatch.id) || activeMatch}
+          onClose={() => setActiveMatch(null)}
+          onOpenInvite={(m) => setShowInviteModalMatch(m)}
+        />
+      )}
+
+      {showCreateModal && (
+        <CreateMatchModal
+          onClose={() => setShowCreateModal(false)}
+          onCreated={(newMatch) => setActiveMatch(newMatch)}
+        />
+      )}
+
+      {showInviteModalMatch && (
+        <InviteFriendsModal
+          match={matches.find((m) => m.id === showInviteModalMatch.id) || showInviteModalMatch}
+          onClose={() => setShowInviteModalMatch(null)}
+        />
+      )}
+
+      {showNotificationModal && (
+        <NotificationModal
+          onClose={() => setShowNotificationModal(false)}
+          onSelectMatchById={(matchId) => {
+            const m = matches.find((match) => match.id === matchId);
+            if (m) setActiveMatch(m);
+          }}
+        />
+      )}
+
+      {showFriendsModal && (
+        <FriendsModal onClose={() => setShowFriendsModal(false)} />
+      )}
+    </div>
+  );
+}
+
+function AuthScreen({ onLoginSuccess, isLiveDb }) {
+  const [mode, setMode] = useState('login');
 
   return (
     <div className="page">
       <div className="card">
         <h1 className="title">Bruin Hoops</h1>
         <p className="subtitle">Pickup basketball for UCLA students</p>
-        <AuthForm key={mode} mode={mode} />
-        <button className="link-button" onClick={() => setMode(mode === 'register' ? 'login' : 'register')}>
-          {mode === 'register' ? 'Already have an account? Log in' : 'Need an account? Register'}
+        <AuthForm key={mode} mode={mode} onSuccess={onLoginSuccess} isLiveDb={isLiveDb} />
+        <button
+          className="link-button"
+          onClick={() => setMode(mode === 'register' ? 'login' : 'register')}
+        >
+          {mode === 'register'
+            ? 'Already have an account? Log in'
+            : 'Need an account? Register'}
         </button>
       </div>
     </div>
   );
 }
 
-export default App;
+function AppContent() {
+  const { currentUser, login, isLiveDb } = useHoops();
+
+  async function handleLoginSuccess(email) {
+    await login({ email });
+  }
+
+  if (!currentUser) {
+    return <AuthScreen onLoginSuccess={handleLoginSuccess} isLiveDb={isLiveDb} />;
+  }
+
+  return <HoopsDashboard />;
+}
+
+export default function App() {
+  return (
+    <HoopsProvider>
+      <AppContent />
+    </HoopsProvider>
+  );
+}

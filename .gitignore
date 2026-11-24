@@ -23,3 +23,7 @@ Thumbs.db
 # Log files
 *.log
 npm-debug.log*
+
+# Build outputs
+dist/
+build/

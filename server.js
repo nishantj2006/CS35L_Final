@@ -57,4 +57,7 @@ app.post('/login', async (req, res) => {
  }
 });
 
+const hoopsRoutes = require('./routes/hoopsRoutes');
+app.use('/api', hoopsRoutes);
+
 app.listen(5001, () => console.log('Server running on http://localhost:5001'));
