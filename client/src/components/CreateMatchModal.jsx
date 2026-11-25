@@ -5,19 +5,19 @@ import { UCLA_COURTS, GAME_FORMATS, SKILL_LEVELS } from '../data/uclaCourts';
 export default function CreateMatchModal({ onClose, onCreated }) {
   const { createMatch } = useHoops();
 
-  const [courtId, setCourtId] = useState(UCLA_COURTS[0].id);
+  const [courtId, setCourtId] = useState('');
   const [title, setTitle] = useState('');
   const [formatId, setFormatId] = useState(GAME_FORMATS[0].id);
   const [maxPlayers, setMaxPlayers] = useState(GAME_FORMATS[0].defaultMaxPlayers);
-  const [date, setDate] = useState('Today');
-  const [time, setTime] = useState('6:00 PM - 8:00 PM');
-  const [skillLevel, setSkillLevel] = useState(SKILL_LEVELS[0]);
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('');
+  const [skillLevel, setSkillLevel] = useState('');
   const [notes, setNotes] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const selectedCourt = UCLA_COURTS.find(c => c.id === courtId) || UCLA_COURTS[0];
+  const selectedCourt = UCLA_COURTS.find(c => c.id === courtId) || null;
 
   function handleFormatChange(newFormatId) {
     setFormatId(newFormatId);
@@ -29,8 +29,13 @@ export default function CreateMatchModal({ onClose, onCreated }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!title.trim()) {
-      setError('Please provide a title for this pickup game.');
+    const missing = [];
+    if (!title.trim()) missing.push('a title');
+    if (!selectedCourt) missing.push('a court location');
+    if (!date.trim() || !time.trim()) missing.push('a date and time');
+    if (!skillLevel) missing.push('a skill level');
+    if (missing.length > 0) {
+      setError(`Please choose ${missing.join(', ')} before creating the match.`);
       return;
     }
 
@@ -44,8 +49,8 @@ export default function CreateMatchModal({ onClose, onCreated }) {
         locationCategory: selectedCourt.category,
         format: fmt ? fmt.label : '5v5 Full-court',
         maxPlayers: Number(maxPlayers) || 10,
-        date,
-        time,
+        date: date.trim(),
+        time: time.trim(),
         skillLevel,
         notes,
         isPrivate
@@ -96,15 +101,20 @@ export default function CreateMatchModal({ onClose, onCreated }) {
             <select
               className="form-select"
               value={courtId}
-              onChange={(e) => setCourtId(e.target.value)}
+              onChange={(e) => {
+                setCourtId(e.target.value);
+                setError('');
+              }}
+              required
             >
+              <option value="" disabled>Select a UCLA court</option>
               {UCLA_COURTS.map((court) => (
                 <option key={court.id} value={court.id}>
                   {court.name} ({court.type})
                 </option>
               ))}
             </select>
-            <p className="form-helper">{selectedCourt.description}</p>
+            {selectedCourt && <p className="form-helper">{selectedCourt.description}</p>}
           </div>
 
           {/* Game Format & Max Players */}
@@ -167,12 +177,17 @@ export default function CreateMatchModal({ onClose, onCreated }) {
 
           {/* Skill Level */}
           <div className="form-group">
-            <label className="form-label">Target Skill Level</label>
+            <label className="form-label">Target Skill Level *</label>
             <select
               className="form-select"
               value={skillLevel}
-              onChange={(e) => setSkillLevel(e.target.value)}
+              onChange={(e) => {
+                setSkillLevel(e.target.value);
+                setError('');
+              }}
+              required
             >
+              <option value="" disabled>Select a skill level</option>
               {SKILL_LEVELS.map((level) => (
                 <option key={level} value={level}>{level}</option>
               ))}
@@ -207,7 +222,7 @@ export default function CreateMatchModal({ onClose, onCreated }) {
           {/* Actions */}
           <div className="modal-actions-bar">
             <button type="submit" className="btn btn-gold" disabled={submitting}>
-              {submitting ? 'Creating...' : '🏀 Create Match'}
+              {submitting ? 'Creating...' : 'Create Match'}
             </button>
             <button type="button" className="btn btn-secondary" onClick={onClose}>
               Cancel

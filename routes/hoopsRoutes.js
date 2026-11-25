@@ -13,6 +13,46 @@ function formatDisplayName(email) {
     .join(' ') || 'Bruin Player';
 }
 
+// Keep in sync with client/src/data/uclaCourts.js
+const SUPPORTED_COURTS = {
+  'John Wooden Center - Collins Court 1': 'John Wooden Center',
+  'John Wooden Center - Collins Court 2': 'John Wooden Center',
+  'John Wooden Center - Collins Court 3': 'John Wooden Center',
+  'Hitch Basketball Courts - Court 1': 'Hitch Courts',
+  'Hitch Basketball Courts - Court 2': 'Hitch Courts',
+  'Student Activities Center (SAC Gym)': 'SAC Gym',
+  'Sunset Canyon Recreation Center': 'Sunset Rec',
+};
+
+const SKILL_LEVELS = [
+  'All Levels Welcome',
+  'Casual / Beginner',
+  'Intermediate',
+  'Competitive / Club',
+];
+
+function asTrimmedString(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+// Returns a list of problems with a create-match request; empty means valid.
+function validateMatchInput({ title, court, date, time, skillLevel }) {
+  const errors = [];
+  if (!asTrimmedString(title)) errors.push('title');
+  if (!asTrimmedString(court)) {
+    errors.push('location');
+  } else if (!SUPPORTED_COURTS[court]) {
+    errors.push('a supported UCLA court');
+  }
+  if (!asTrimmedString(date) || !asTrimmedString(time)) errors.push('date and time');
+  if (!asTrimmedString(skillLevel)) {
+    errors.push('skill level');
+  } else if (!SKILL_LEVELS.includes(skillLevel)) {
+    errors.push('a valid skill level');
+  }
+  return errors;
+}
+
 function generateInviteCode() {
   return crypto.randomBytes(4).toString('hex').toUpperCase();
 }
@@ -30,7 +70,7 @@ async function getUserByEmail(db, email) {
             p.display_name AS raw_name,
             COALESCE(p.skill_level, 'Intermediate') AS "skillLevel",
             COALESCE(p.preferred_court, 'John Wooden Center') AS "preferredCourt",
-            COALESCE(p.avatar, '🏀') AS avatar
+            COALESCE(p.avatar, '') AS avatar
      FROM users u
      LEFT JOIN user_profiles p ON p.user_id = u.id
      WHERE LOWER(u.email) = LOWER($1)`,
@@ -69,7 +109,7 @@ async function fetchFullMatches(db, matchIdFilter = null) {
     `SELECT m.*,
             u.email AS host_email,
             p.display_name AS raw_host_name,
-            COALESCE(p.avatar, '🏀') AS host_avatar
+            COALESCE(p.avatar, '') AS host_avatar
      FROM matches m
      JOIN users u ON u.id = m.host_id
      LEFT JOIN user_profiles p ON p.user_id = u.id
@@ -272,7 +312,7 @@ router.get('/users', async (req, res) => {
               p.display_name AS raw_name,
               COALESCE(p.skill_level, 'Intermediate') AS "skillLevel",
               COALESCE(p.preferred_court, 'John Wooden Center') AS "preferredCourt",
-              COALESCE(p.avatar, '🏀') AS avatar
+              COALESCE(p.avatar, '') AS avatar
        FROM users u
        LEFT JOIN user_profiles p ON p.user_id = u.id
        ORDER BY u.id ASC`
@@ -328,7 +368,6 @@ router.post('/matches', async (req, res) => {
     hostEmail,
     title,
     court,
-    locationCategory,
     format,
     maxPlayers,
     date,
@@ -338,8 +377,16 @@ router.post('/matches', async (req, res) => {
     isPrivate,
   } = req.body;
 
-  if (!hostEmail || !title || !court) {
-    return res.status(400).json({ message: 'Host email, title, and court are required.' });
+  if (!asTrimmedString(hostEmail)) {
+    return res.status(401).json({ message: 'You must be logged in to create a match.' });
+  }
+
+  const missing = validateMatchInput(req.body);
+  if (missing.length > 0) {
+    return res.status(400).json({
+      message: `Please provide ${missing.join(', ')}.`,
+      missing,
+    });
   }
 
   const client = await pool.connect();
@@ -366,11 +413,11 @@ router.post('/matches', async (req, res) => {
         title.trim(),
         (notes || '').trim(),
         court,
-        locationCategory || 'John Wooden Center',
+        SUPPORTED_COURTS[court],
         format || '5v5 Full-court',
-        skillLevel || 'All Levels Welcome',
-        date || 'Today',
-        time || '6:00 PM - 8:00 PM',
+        skillLevel,
+        date.trim(),
+        time.trim(),
         Math.min(30, Math.max(2, Number(maxPlayers) || 10)),
         Boolean(isPrivate),
         inviteCode,
@@ -517,7 +564,7 @@ router.post('/matches/:id/leave', async (req, res) => {
            VALUES ($1, 'waitlist_promoted', $2, $3, $4)`,
           [
             waiter.user_id,
-            'You got off the waitlist! 🏀🎉',
+            'You got off the waitlist!',
             `A spot opened up! You are now confirmed to play in "${matchRow.title}" at ${matchRow.court}.`,
             matchId,
           ]
@@ -697,7 +744,7 @@ router.post('/matches/:id/invite', async (req, res) => {
        VALUES ($1, 'match_invite', $2, $3, $4, $5)`,
       [
         invitee.id,
-        `${inviter.name} invited you to play! 🏀`,
+        `${inviter.name} invited you to play!`,
         `Pickup game: "${matchRow.title}" at ${matchRow.court} (${matchRow.match_date} @ ${matchRow.time_window}).`,
         matchId,
         inviteId,
