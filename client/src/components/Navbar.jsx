@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useHoops } from '../context/HoopsContext';
 
 export default function Navbar({ onOpenCreate, onOpenNotifications, onOpenFriends }) {
-  const { isLiveDb, currentUser, allUsers, switchUser, logout, unreadCount } = useHoops();
-  const [showSwitchMenu, setShowSwitchMenu] = useState(false);
+  const { currentUser, logout, unreadCount } = useHoops();
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
 
   return (
     <header className="navbar">
@@ -39,7 +39,7 @@ export default function Navbar({ onOpenCreate, onOpenNotifications, onOpenFriend
           <div className="user-dropdown-container">
             <button
               className="user-profile-btn"
-              onClick={() => setShowSwitchMenu(!showSwitchMenu)}
+              onClick={() => setShowAccountMenu(!showAccountMenu)}
               title="Account menu"
             >
               <div className="user-details">
@@ -49,47 +49,18 @@ export default function Navbar({ onOpenCreate, onOpenNotifications, onOpenFriend
               <span className="dropdown-caret">▼</span>
             </button>
 
-            {showSwitchMenu && (
+            {showAccountMenu && (
               <div className="dropdown-menu">
-                {!isLiveDb ? (
-                  <>
-                    <div className="dropdown-header">
-                      <span className="dropdown-header-title">Switch UCLA Player (Demo Test)</span>
-                      <span className="dropdown-header-sub">
-                        Test sending and receiving invites offline
-                      </span>
-                    </div>
-                    <div className="dropdown-users-list">
-                      {allUsers.map((user) => (
-                        <button
-                          key={user.email}
-                          className={`dropdown-user-item ${user.email === currentUser?.email ? 'active' : ''}`}
-                          onClick={() => {
-                            switchUser(user.email);
-                            setShowSwitchMenu(false);
-                          }}
-                        >
-                          <div className="item-info">
-                            <span className="item-name">{user.name}</span>
-                            <span className="item-email">{user.email}</span>
-                          </div>
-                          {user.email === currentUser?.email && <span className="item-check">✓</span>}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                ) : (
-                  <div className="dropdown-header">
-                    <span className="dropdown-header-title">Signed in with UCLA Account</span>
-                    <span className="dropdown-header-sub">{currentUser?.email}</span>
-                  </div>
-                )}
+                <div className="dropdown-header">
+                  <span className="dropdown-header-title">Signed in with UCLA Account</span>
+                  <span className="dropdown-header-sub">{currentUser?.email}</span>
+                </div>
 
                 <div className="dropdown-footer">
                   <button
                     className="logout-btn"
                     onClick={() => {
-                      setShowSwitchMenu(false);
+                      setShowAccountMenu(false);
                       logout();
                     }}
                   >

@@ -97,7 +97,7 @@ export default function FriendsModal({ onClose }) {
                       ) : (
                         <button 
                           className="btn btn-secondary-sm"
-                          onClick={() => addFriend(user.email)}
+                          onClick={() => addFriend(user.email).catch((err) => window.alert(err.message))}
                         >
                           + Add Friend
                         </button>

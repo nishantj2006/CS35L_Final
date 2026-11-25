@@ -3,6 +3,14 @@ import { useHoops } from '../context/HoopsContext';
 export default function NotificationModal({ onClose, onSelectMatchById }) {
   const { notifications, respondToInvite, markAllNotificationsRead } = useHoops();
 
+  async function runAction(action) {
+    try {
+      await action();
+    } catch (err) {
+      window.alert(err.message);
+    }
+  }
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
@@ -44,20 +52,18 @@ export default function NotificationModal({ onClose, onSelectMatchById }) {
                         <div className="btn-group-sm">
                           <button
                             className="btn btn-primary-sm"
-                            onClick={async () => {
+                            onClick={() => runAction(async () => {
                               await respondToInvite(notif.id, true);
                               if (onSelectMatchById && notif.matchId) {
                                 onSelectMatchById(notif.matchId);
                               }
-                            }}
+                            })}
                           >
                             Accept & Join
                           </button>
                           <button
                             className="btn btn-secondary-sm"
-                            onClick={async () => {
-                              await respondToInvite(notif.id, false);
-                            }}
+                            onClick={() => runAction(() => respondToInvite(notif.id, false))}
                           >
                             Decline
                           </button>
@@ -88,7 +94,7 @@ export default function NotificationModal({ onClose, onSelectMatchById }) {
 
         <div className="modal-actions-bar">
           {notifications.length > 0 && (
-            <button className="btn btn-secondary" onClick={markAllNotificationsRead}>
+            <button className="btn btn-secondary" onClick={() => runAction(markAllNotificationsRead)}>
               Mark All as Read
             </button>
           )}

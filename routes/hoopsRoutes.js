@@ -2,6 +2,9 @@ const express = require('express');
 const crypto = require('crypto');
 const pool = require('../db');
 
+// Routes anyone can call (no login needed)
+const publicRouter = express.Router();
+// Routes mounted behind requireAuth in server.js; req.user is the logged-in user
 const router = express.Router();
 
 function formatDisplayName(email) {
@@ -289,7 +292,7 @@ async function renumberWaitlist(client, matchId) {
 }
 
 // Health check confirming PostgreSQL connectivity & match schema tables
-router.get('/health', async (req, res) => {
+publicRouter.get('/health', async (req, res) => {
   try {
     const result = await pool.query(`SELECT to_regclass('public.matches') AS matches_table`);
     res.json({
@@ -332,14 +335,10 @@ router.get('/users', async (req, res) => {
   }
 });
 
-// Resolve current user profile by email
+// Profile of the logged-in user
 router.get('/users/me', async (req, res) => {
   try {
-    const email = (req.query.email || '').trim().toLowerCase();
-    if (!email) {
-      return res.status(400).json({ message: 'Email is required.' });
-    }
-    const user = await getUserByEmail(pool, email);
+    const user = await getUserByEmail(pool, req.user.email);
     if (!user) {
       return res.status(404).json({ message: 'User not found.' });
     }
@@ -365,7 +364,6 @@ router.get('/matches', async (req, res) => {
 // Create a new match and auto-join host on Team A
 router.post('/matches', async (req, res) => {
   const {
-    hostEmail,
     title,
     court,
     format,
@@ -376,10 +374,6 @@ router.post('/matches', async (req, res) => {
     notes,
     isPrivate,
   } = req.body;
-
-  if (!asTrimmedString(hostEmail)) {
-    return res.status(401).json({ message: 'You must be logged in to create a match.' });
-  }
 
   const missing = validateMatchInput(req.body);
   if (missing.length > 0) {
@@ -392,7 +386,7 @@ router.post('/matches', async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const host = await getUserByEmail(client, hostEmail);
+    const host = await getUserByEmail(client, req.user.email);
     if (!host) {
       await client.query('ROLLBACK');
       return res.status(404).json({ message: 'Registered host user not found.' });
@@ -446,9 +440,9 @@ router.post('/matches', async (req, res) => {
 // Join a match (confirmed spot or FIFO waitlist)
 router.post('/matches/:id/join', async (req, res) => {
   const matchId = Number(req.params.id);
-  const email = (req.body.email || '').trim().toLowerCase();
-  if (!Number.isInteger(matchId) || !email) {
-    return res.status(400).json({ message: 'Valid match ID and user email are required.' });
+  const { email } = req.user;
+  if (!Number.isInteger(matchId)) {
+    return res.status(400).json({ message: 'Valid match ID is required.' });
   }
 
   const client = await pool.connect();
@@ -482,9 +476,9 @@ router.post('/matches/:id/join', async (req, res) => {
 // Leave a match and automatically promote the #1 waitlist player if applicable
 router.post('/matches/:id/leave', async (req, res) => {
   const matchId = Number(req.params.id);
-  const email = (req.body.email || '').trim().toLowerCase();
-  if (!Number.isInteger(matchId) || !email) {
-    return res.status(400).json({ message: 'Valid match ID and user email are required.' });
+  const { email } = req.user;
+  if (!Number.isInteger(matchId)) {
+    return res.status(400).json({ message: 'Valid match ID is required.' });
   }
 
   const client = await pool.connect();
@@ -589,9 +583,9 @@ router.post('/matches/:id/leave', async (req, res) => {
 // Host cancels a match
 router.delete('/matches/:id', async (req, res) => {
   const matchId = Number(req.params.id);
-  const email = ((req.body && req.body.email) || req.query.email || '').trim().toLowerCase();
-  if (!Number.isInteger(matchId) || !email) {
-    return res.status(400).json({ message: 'Valid match ID and host email are required.' });
+  const { email } = req.user;
+  if (!Number.isInteger(matchId)) {
+    return res.status(400).json({ message: 'Valid match ID is required.' });
   }
 
   const client = await pool.connect();
@@ -643,14 +637,10 @@ router.delete('/matches/:id', async (req, res) => {
   }
 });
 
-// Get accepted friends for a user
+// Get accepted friends of the logged-in user
 router.get('/friends', async (req, res) => {
   try {
-    const email = (req.query.email || '').trim().toLowerCase();
-    if (!email) {
-      return res.status(400).json({ message: 'Email is required.' });
-    }
-    const user = await getUserByEmail(pool, email);
+    const user = await getUserByEmail(pool, req.user.email);
     if (!user) {
       return res.status(404).json({ message: 'User not found.' });
     }
@@ -672,7 +662,7 @@ router.get('/friends', async (req, res) => {
 
 // Add a UCLA player as a friend
 router.post('/friends', async (req, res) => {
-  const userEmail = (req.body.userEmail || '').trim().toLowerCase();
+  const userEmail = req.user.email;
   const friendEmail = (req.body.friendEmail || '').trim().toLowerCase();
   if (!userEmail || !friendEmail || userEmail === friendEmail) {
     return res.status(400).json({ message: 'Valid user and friend emails are required.' });
@@ -702,7 +692,7 @@ router.post('/friends', async (req, res) => {
 // Invite a friend to a match and send them a notification
 router.post('/matches/:id/invite', async (req, res) => {
   const matchId = Number(req.params.id);
-  const inviterEmail = (req.body.inviterEmail || '').trim().toLowerCase();
+  const inviterEmail = req.user.email;
   const inviteeEmail = (req.body.inviteeEmail || '').trim().toLowerCase();
 
   if (!Number.isInteger(matchId) || !inviterEmail || !inviteeEmail || inviterEmail === inviteeEmail) {
@@ -765,11 +755,11 @@ router.post('/matches/:id/invite', async (req, res) => {
 // Respond to a match invite notification (Accept auto-joins the match)
 router.post('/invites/:notificationId/respond', async (req, res) => {
   const notificationId = Number(req.params.notificationId);
-  const email = (req.body.email || '').trim().toLowerCase();
+  const { email } = req.user;
   const accept = Boolean(req.body.accept);
 
-  if (!Number.isInteger(notificationId) || !email) {
-    return res.status(400).json({ message: 'Valid notification ID and email are required.' });
+  if (!Number.isInteger(notificationId)) {
+    return res.status(400).json({ message: 'Valid notification ID is required.' });
   }
 
   const client = await pool.connect();
@@ -814,14 +804,10 @@ router.post('/invites/:notificationId/respond', async (req, res) => {
   }
 });
 
-// Get notifications for a user
+// Get notifications for the logged-in user
 router.get('/notifications', async (req, res) => {
   try {
-    const email = (req.query.email || '').trim().toLowerCase();
-    if (!email) {
-      return res.status(400).json({ message: 'Email is required.' });
-    }
-    const user = await getUserByEmail(pool, email);
+    const user = await getUserByEmail(pool, req.user.email);
     if (!user) {
       return res.status(404).json({ message: 'User not found.' });
     }
@@ -868,14 +854,10 @@ router.get('/notifications', async (req, res) => {
   }
 });
 
-// Mark all notifications as read for a user
+// Mark all of the logged-in user's notifications as read
 router.post('/notifications/read', async (req, res) => {
   try {
-    const email = (req.body.email || '').trim().toLowerCase();
-    if (!email) {
-      return res.status(400).json({ message: 'Email is required.' });
-    }
-    const user = await getUserByEmail(pool, email);
+    const user = await getUserByEmail(pool, req.user.email);
     if (!user) {
       return res.status(404).json({ message: 'User not found.' });
     }
@@ -887,4 +869,4 @@ router.post('/notifications/read', async (req, res) => {
   }
 });
 
-module.exports = router;
+module.exports = { router, publicRouter };

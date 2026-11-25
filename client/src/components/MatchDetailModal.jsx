@@ -18,19 +18,31 @@ export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
   const unassigned = match.confirmedPlayers.filter(p => p.team !== 'Team A' && p.team !== 'Team B');
 
   async function handleJoin() {
-    await joinMatch(match.id);
+    try {
+      await joinMatch(match.id);
+    } catch (err) {
+      window.alert(err.message);
+    }
   }
 
   async function handleLeave() {
     if (window.confirm('Are you sure you want to leave this game? If there is a waitlist, the next player will automatically take your spot.')) {
-      await leaveMatch(match.id);
+      try {
+        await leaveMatch(match.id);
+      } catch (err) {
+        window.alert(err.message);
+      }
     }
   }
 
   async function handleCancelMatch() {
     if (window.confirm('Cancel this entire match? All participants will be removed.')) {
-      await cancelMatch(match.id);
-      onClose();
+      try {
+        await cancelMatch(match.id);
+        onClose();
+      } catch (err) {
+        window.alert(err.message);
+      }
     }
   }
 

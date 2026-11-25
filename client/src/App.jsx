@@ -170,7 +170,7 @@ function HoopsDashboard() {
   );
 }
 
-function AuthScreen({ onLoginSuccess, isLiveDb }) {
+function AuthScreen() {
   const [mode, setMode] = useState('login');
 
   return (
@@ -178,7 +178,7 @@ function AuthScreen({ onLoginSuccess, isLiveDb }) {
       <div className="card">
         <h1 className="title">Bruin Hoops</h1>
         <p className="subtitle">Pickup basketball for UCLA students</p>
-        <AuthForm key={mode} mode={mode} onSuccess={onLoginSuccess} isLiveDb={isLiveDb} />
+        <AuthForm key={mode} mode={mode} />
         <button
           className="link-button"
           onClick={() => setMode(mode === 'register' ? 'login' : 'register')}
@@ -193,14 +193,15 @@ function AuthScreen({ onLoginSuccess, isLiveDb }) {
 }
 
 function AppContent() {
-  const { currentUser, login, isLiveDb } = useHoops();
+  const { currentUser, authChecked } = useHoops();
 
-  async function handleLoginSuccess(email) {
-    await login({ email });
+  // Avoid flashing the login screen while we check for an existing session
+  if (!authChecked) {
+    return null;
   }
 
   if (!currentUser) {
-    return <AuthScreen onLoginSuccess={handleLoginSuccess} isLiveDb={isLiveDb} />;
+    return <AuthScreen />;
   }
 
   return <HoopsDashboard />;

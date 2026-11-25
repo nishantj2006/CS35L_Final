@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import TextInput from './TextInput';
 import Message from './Message';
+import { apiFetch } from '../api';
+import { useHoops } from '../context/HoopsContext';
 
-function AuthForm({ mode, onSuccess, isLiveDb }) {
+function AuthForm({ mode }) {
+  const { login } = useHoops();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
@@ -15,42 +18,21 @@ function AuthForm({ mode, onSuccess, isLiveDb }) {
     setMessage('');
 
     try {
-      const res = await fetch(`http://localhost:5001/${mode}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await res.json();
-      setMessage(data.message);
-      setSuccess(res.ok);
-
-      if (res.ok && mode === 'login' && onSuccess) {
-        setTimeout(() => {
-          onSuccess(email);
-        }, 500);
-      }
-    } catch {
-      const isUcla = /^[^@\s]+@(g\.)?ucla\.edu$/i.test(email.trim());
-      if (!isUcla) {
-        setMessage('Please use a valid @g.ucla.edu or @ucla.edu email address.');
-        setSuccess(false);
-      } else {
-        setMessage('Local server offline: Logging in via UCLA client session...');
+      if (mode === 'register') {
+        const data = await apiFetch('/register', { method: 'POST', body: { email, password } });
+        setMessage(data.message);
         setSuccess(true);
-        if (onSuccess) {
-          setTimeout(() => {
-            onSuccess(email);
-          }, 600);
-        }
+      } else {
+        // On success the app switches to the dashboard, so no message is needed
+        await login(email, password);
       }
+    } catch (err) {
+      setMessage(
+        err.status ? err.message : 'Could not reach the server. Make sure the backend is running.'
+      );
+      setSuccess(false);
     } finally {
       setLoading(false);
-    }
-  }
-
-  function handleDemoLogin() {
-    if (onSuccess) {
-      onSuccess('joebruin@g.ucla.edu');
     }
   }
 
@@ -82,21 +64,6 @@ function AuthForm({ mode, onSuccess, isLiveDb }) {
       </button>
 
       <Message text={message} success={success} />
-
-      {!isLiveDb && (
-        <>
-          <div className="demo-login-divider">
-            <span>or</span>
-          </div>
-          <button
-            type="button"
-            className="demo-login-button"
-            onClick={handleDemoLogin}
-          >
-            Offline Demo Access (Joe Bruin)
-          </button>
-        </>
-      )}
     </form>
   );
 }
