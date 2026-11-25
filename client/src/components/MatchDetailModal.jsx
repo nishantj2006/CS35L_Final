@@ -35,7 +35,7 @@ export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
   }
 
   function handleCopyShare() {
-    const textToCopy = `🏀 UCLA Pickup Basketball Game: "${match.title}"\n📍 ${match.court}\n🕒 ${match.date} at ${match.time}\nFormat: ${match.format}\nJoin code: ${match.inviteCode}`;
+    const textToCopy = `UCLA Pickup Basketball Game: "${match.title}"\nCourt: ${match.court}\nWhen: ${match.date} at ${match.time}\nFormat: ${match.format}\nJoin code: ${match.inviteCode}`;
     navigator.clipboard.writeText(textToCopy);
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2500);
@@ -57,8 +57,8 @@ export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
         <div className="modal-tags-row">
           <span className="pill pill-format">{match.format}</span>
           <span className="pill pill-skill">{match.skillLevel}</span>
-          <span className="pill pill-time">🕒 {match.date} • {match.time}</span>
-          {match.isPrivate && <span className="pill pill-private">🔒 Private Match</span>}
+          <span className="pill pill-time">{match.date} • {match.time}</span>
+          {match.isPrivate && <span className="pill pill-private">Private Match</span>}
         </div>
 
         {match.notes && (
@@ -75,10 +75,10 @@ export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
           </div>
           <div className="share-actions">
             <button className="btn btn-secondary-sm" onClick={handleCopyShare}>
-              {copiedCode ? '✓ Copied to Clipboard!' : '📋 Copy Share Info'}
+              {copiedCode ? '✓ Copied to Clipboard!' : 'Copy Share Info'}
             </button>
             <button className="btn btn-gold-sm" onClick={() => onOpenInvite(match)}>
-              ✉️ Invite Friends
+              Invite Friends
             </button>
           </div>
         </div>
@@ -97,7 +97,7 @@ export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
             <div className="teams-grid">
               <div className="team-column">
                 <div className="team-column-header team-a">
-                  <span>🔵 Team A</span>
+                  <span>Team A</span>
                   <span>{teamA.length} players</span>
                 </div>
                 <div className="player-list">
@@ -117,7 +117,7 @@ export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
 
               <div className="team-column">
                 <div className="team-column-header team-b">
-                  <span>🟡 Team B</span>
+                  <span>Team B</span>
                   <span>{teamB.length} players</span>
                 </div>
                 <div className="player-list">
@@ -199,7 +199,7 @@ export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
           {/* If not in match and slots are available */}
           {!isUserConfirmed && !waitlistEntry && !isFull && (
             <button className="btn btn-primary" onClick={handleJoin}>
-              🏀 Join Game (Open Spot)
+              Join Game (Open Spot)
             </button>
           )}
 

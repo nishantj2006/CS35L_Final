@@ -70,7 +70,7 @@ function HoopsDashboard() {
       <main className="hoops-container">
         <div className="hero-banner">
           <div className="hero-content">
-            <h2 className="hero-title">Welcome back, {currentUser?.name || 'Bruin'}! 🏀</h2>
+            <h2 className="hero-title">Welcome back, {currentUser?.name || 'Bruin'}!</h2>
             <p className="hero-subtitle">
               Join live pickup runs across 3 Wooden Center courts, 2 Hitch courts, SAC, and Sunset Rec, or host your own match and invite friends.
             </p>
@@ -111,7 +111,6 @@ function HoopsDashboard() {
 
         {filteredMatches.length === 0 ? (
           <div className="empty-matches-card">
-            <div className="empty-icon">🏀</div>
             <h3>No pickup games match your current filter.</h3>
             <p>Be the captain and set up the first run for your squad!</p>
             <button className="btn btn-gold" onClick={() => setShowCreateModal(true)}>

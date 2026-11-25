@@ -17,7 +17,6 @@ export default function NotificationModal({ onClose, onSelectMatchById }) {
         <div className="notifications-list">
           {notifications.length === 0 ? (
             <div className="empty-notifications-msg">
-              <span className="empty-icon">📭</span>
               <p>You have no new notifications or invites.</p>
             </div>
           ) : (
@@ -26,9 +25,6 @@ export default function NotificationModal({ onClose, onSelectMatchById }) {
                 key={notif.id} 
                 className={`notification-item ${!notif.isRead ? 'unread' : ''}`}
               >
-                <div className="notification-icon">
-                  {notif.type === 'match_invite' ? '✉️' : notif.type === 'waitlist_promoted' ? '🎉' : '📢'}
-                </div>
 
                 <div className="notification-body">
                   <div className="notification-title-row">
@@ -55,7 +51,7 @@ export default function NotificationModal({ onClose, onSelectMatchById }) {
                               }
                             }}
                           >
-                            🏀 Accept & Join
+                            Accept & Join
                           </button>
                           <button
                             className="btn btn-secondary-sm"

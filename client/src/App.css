@@ -292,7 +292,7 @@ body {
 .btn-icon {
   background: rgba(255, 255, 255, 0.15);
   color: white;
-  font-size: 18px;
+  font-size: 14px;
   padding: 8px 12px;
   position: relative;
 }
@@ -581,7 +581,7 @@ body {
 
 .search-bar input {
   width: 100%;
-  padding: 9px 36px 9px 34px;
+  padding: 9px 36px 9px 12px;
   font-size: 14px;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
@@ -1423,7 +1423,8 @@ body {
 }
 
 .friend-avatar-badge {
-  font-size: 24px;
+  font-size: 16px;
+  font-weight: 700;
   background: white;
   width: 40px;
   height: 40px;
@@ -1625,21 +1626,6 @@ body {
 .pill-sm {
   font-size: 12px;
   padding: 4px 12px;
-}
-
-/* Database Connection Badge in Navbar */
-.db-status-pill {
-  font-weight: 700;
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-.db-status-pill.live {
-  color: #86efac;
-}
-
-.db-status-pill.offline {
-  color: var(--ucla-gold);
 }
 
 /* Secondary buttons inside white modals */

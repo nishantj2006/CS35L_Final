@@ -4,49 +4,49 @@ export const INITIAL_USERS = [
     name: 'Joe Bruin',
     skillLevel: 'Intermediate',
     preferredCourt: 'John Wooden Center',
-    avatar: '🐻'
+    avatar: ''
   },
   {
     email: 'alex.chen@g.ucla.edu',
     name: 'Alex Chen',
     skillLevel: 'Competitive / Club',
     preferredCourt: 'John Wooden Center',
-    avatar: '⚡'
+    avatar: ''
   },
   {
     email: 'sarah.w@ucla.edu',
     name: 'Sarah Williams',
     skillLevel: 'Intermediate',
     preferredCourt: 'Hitch Courts',
-    avatar: '🎯'
+    avatar: ''
   },
   {
     email: 'marcus.j@g.ucla.edu',
     name: 'Marcus Johnson',
     skillLevel: 'Competitive / Club',
     preferredCourt: 'SAC Gym',
-    avatar: '🏀'
+    avatar: ''
   },
   {
     email: 'jordan.lee@g.ucla.edu',
     name: 'Jordan Lee',
     skillLevel: 'Casual / Beginner',
     preferredCourt: 'Sunset Rec',
-    avatar: '🔥'
+    avatar: ''
   },
   {
     email: 'david.kim@ucla.edu',
     name: 'David Kim',
     skillLevel: 'Intermediate',
     preferredCourt: 'John Wooden Center',
-    avatar: '🚀'
+    avatar: ''
   },
   {
     email: 'elena.r@g.ucla.edu',
     name: 'Elena Rodriguez',
     skillLevel: 'Competitive / Club',
     preferredCourt: 'John Wooden Center',
-    avatar: '⭐'
+    avatar: ''
   }
 ];
 
@@ -65,7 +65,7 @@ export const INITIAL_MATCHES = [
     host: {
       email: 'alex.chen@g.ucla.edu',
       name: 'Alex Chen',
-      avatar: '⚡'
+      avatar: ''
     },
     confirmedPlayers: [
       { email: 'alex.chen@g.ucla.edu', name: 'Alex Chen', team: 'Team A', isHost: true },
@@ -93,7 +93,7 @@ export const INITIAL_MATCHES = [
     host: {
       email: 'sarah.w@ucla.edu',
       name: 'Sarah Williams',
-      avatar: '🎯'
+      avatar: ''
     },
     confirmedPlayers: [
       { email: 'sarah.w@ucla.edu', name: 'Sarah Williams', team: 'Team A', isHost: true },
@@ -124,7 +124,7 @@ export const INITIAL_MATCHES = [
     host: {
       email: 'marcus.j@g.ucla.edu',
       name: 'Marcus Johnson',
-      avatar: '🏀'
+      avatar: ''
     },
     confirmedPlayers: [
       { email: 'marcus.j@g.ucla.edu', name: 'Marcus Johnson', team: 'Team A', isHost: true },

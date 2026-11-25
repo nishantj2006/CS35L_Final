@@ -93,7 +93,7 @@ function AuthForm({ mode, onSuccess, isLiveDb }) {
             className="demo-login-button"
             onClick={handleDemoLogin}
           >
-            🏀 Offline Demo Access (Joe Bruin)
+            Offline Demo Access (Joe Bruin)
           </button>
         </>
       )}

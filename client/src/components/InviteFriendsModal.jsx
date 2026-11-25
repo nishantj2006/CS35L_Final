@@ -53,7 +53,7 @@ export default function InviteFriendsModal({ match, onClose }) {
             <p className="invite-code-text">Match Code: <code>{match.inviteCode}</code></p>
           </div>
           <button className="btn btn-secondary-sm" onClick={handleCopyShare}>
-            {copied ? '✓ Copied!' : '📋 Copy Link'}
+            {copied ? '✓ Copied!' : 'Copy Link'}
           </button>
         </div>
 
@@ -84,7 +84,7 @@ export default function InviteFriendsModal({ match, onClose }) {
 
               return (
                 <div key={friend.email} className="invite-friend-item">
-                  <div className="friend-avatar-badge">{friend.avatar || '🏀'}</div>
+                  <div className="friend-avatar-badge">{(friend.name || '?').charAt(0).toUpperCase()}</div>
                   <div className="friend-details">
                     <span className="friend-name">{friend.name}</span>
                     <span className="friend-sub">{friend.email} • {friend.skillLevel}</span>
@@ -100,7 +100,7 @@ export default function InviteFriendsModal({ match, onClose }) {
                         className="btn btn-primary-sm"
                         onClick={() => handleInvite(friend.email)}
                       >
-                        ✉️ Send Invite
+                        Send Invite
                       </button>
                     )}
                   </div>

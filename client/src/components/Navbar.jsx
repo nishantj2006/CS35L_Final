@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useHoops } from '../context/HoopsContext';
 
 export default function Navbar({ onOpenCreate, onOpenNotifications, onOpenFriends }) {
-  const { isLiveDb, dbStatus, currentUser, allUsers, switchUser, logout, unreadCount } = useHoops();
+  const { isLiveDb, currentUser, allUsers, switchUser, logout, unreadCount } = useHoops();
   const [showSwitchMenu, setShowSwitchMenu] = useState(false);
 
   return (
@@ -10,19 +10,9 @@ export default function Navbar({ onOpenCreate, onOpenNotifications, onOpenFriend
       <div className="navbar-container">
         {/* Brand */}
         <div className="navbar-brand">
-          <span className="navbar-logo">🏀</span>
           <div>
             <h1 className="navbar-title">Bruin Hoops</h1>
-            <span className="navbar-tagline">
-              UCLA Pickup Basketball •{' '}
-              <span className={`db-status-pill ${isLiveDb ? 'live' : 'offline'}`}>
-                {isLiveDb
-                  ? '● PostgreSQL Connected'
-                  : dbStatus === 'schema-missing'
-                  ? '● Demo Mode (Run schema.sql)'
-                  : '● Offline Demo Mode'}
-              </span>
-            </span>
+            <span className="navbar-tagline">UCLA Pickup Basketball</span>
           </div>
         </div>
 
@@ -33,7 +23,7 @@ export default function Navbar({ onOpenCreate, onOpenNotifications, onOpenFriend
           </button>
 
           <button className="btn btn-secondary" onClick={onOpenFriends} title="UCLA Friends Directory">
-            👥 Friends
+            Friends
           </button>
 
           <button
@@ -41,7 +31,7 @@ export default function Navbar({ onOpenCreate, onOpenNotifications, onOpenFriend
             onClick={onOpenNotifications}
             title="Notifications & Invites"
           >
-            🔔
+            Notifications
             {unreadCount > 0 && <span className="notification-badge">{unreadCount}</span>}
           </button>
 
@@ -52,7 +42,6 @@ export default function Navbar({ onOpenCreate, onOpenNotifications, onOpenFriend
               onClick={() => setShowSwitchMenu(!showSwitchMenu)}
               title="Account menu"
             >
-              <span className="user-avatar">{currentUser?.avatar || '🐻'}</span>
               <div className="user-details">
                 <span className="user-name">{currentUser?.name || 'Bruin Player'}</span>
                 <span className="user-email">{currentUser?.email}</span>
@@ -80,7 +69,6 @@ export default function Navbar({ onOpenCreate, onOpenNotifications, onOpenFriend
                             setShowSwitchMenu(false);
                           }}
                         >
-                          <span className="item-avatar">{user.avatar}</span>
                           <div className="item-info">
                             <span className="item-name">{user.name}</span>
                             <span className="item-email">{user.email}</span>

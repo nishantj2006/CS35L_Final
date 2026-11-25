@@ -34,7 +34,7 @@ export function HoopsProvider({ children }) {
         id: 'notif-welcome',
         recipientEmail: 'joebruin@g.ucla.edu',
         type: 'system',
-        title: 'Welcome to Bruin Hoops! 🏀',
+        title: 'Welcome to Bruin Hoops!',
         message: 'Find and organize pickup basketball games across UCLA campus.',
         date: 'Just now',
         isRead: false,
@@ -187,7 +187,7 @@ export function HoopsProvider({ children }) {
         name: defaultName,
         skillLevel: 'Intermediate',
         preferredCourt: 'John Wooden Center',
-        avatar: '🏀',
+        avatar: '',
       };
       setAllUsers((prev) => [...prev, existing]);
     }
@@ -396,7 +396,7 @@ export function HoopsProvider({ children }) {
           id: `notif-promo-${Date.now()}`,
           recipientEmail: promotedPlayer.email,
           type: 'waitlist_promoted',
-          title: 'You got off the waitlist! 🏀🎉',
+          title: 'You got off the waitlist!',
           message: `A spot opened up! You are now confirmed to play in "${matchTitle}" at ${matchCourt}.`,
           matchId,
           date: 'Just now',
@@ -452,7 +452,7 @@ export function HoopsProvider({ children }) {
       senderEmail: currentUser.email,
       senderName: currentUser.name,
       type: 'match_invite',
-      title: `${currentUser.name} invited you to play! 🏀`,
+      title: `${currentUser.name} invited you to play!`,
       message: `Pickup game: "${match.title}" at ${match.court} (${match.date} @ ${match.time}).`,
       matchId,
       status: 'pending',
