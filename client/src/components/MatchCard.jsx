@@ -17,11 +17,10 @@ export default function MatchCard({ match, onSelectMatch, onOpenInvite }) {
       {/* Top badges */}
       <div className="card-top-bar">
         <div className="location-badge">
-          <span className="location-pin">📍</span>
           <span className="location-text">{match.court}</span>
         </div>
         <div className="badge-group">
-          {match.isPrivate && <span className="pill pill-private">🔒 Private</span>}
+          {match.isPrivate && <span className="pill pill-private">Private</span>}
           <span className="pill pill-format">{match.format}</span>
           <span className="pill pill-skill">{match.skillLevel}</span>
         </div>
@@ -31,7 +30,6 @@ export default function MatchCard({ match, onSelectMatch, onOpenInvite }) {
       <h3 className="card-match-title">{match.title}</h3>
 
       <div className="match-time-row">
-        <span className="time-icon">🕒</span>
         <span className="time-text">{match.date} • {match.time}</span>
       </div>
 
@@ -75,7 +73,6 @@ export default function MatchCard({ match, onSelectMatch, onOpenInvite }) {
       {/* Host and Footer Actions */}
       <div className="card-footer">
         <div className="host-info">
-          <span className="host-avatar">{match.host.avatar || '🏀'}</span>
           <div className="host-text">
             <span className="host-label">Hosted by</span>
             <span className="host-name">{match.host.name}</span>
@@ -88,7 +85,7 @@ export default function MatchCard({ match, onSelectMatch, onOpenInvite }) {
             onClick={() => onOpenInvite(match)}
             title="Invite friends to this match"
           >
-            ✉️ Invite
+            Invite
           </button>
           <button 
             className="btn btn-primary-sm"

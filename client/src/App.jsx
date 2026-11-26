@@ -70,7 +70,7 @@ function HoopsDashboard() {
       <main className="hoops-container">
         <div className="hero-banner">
           <div className="hero-content">
-            <h2 className="hero-title">Welcome back, {currentUser?.name || 'Bruin'}! 🏀</h2>
+            <h2 className="hero-title">Welcome back, {currentUser?.name || 'Bruin'}!</h2>
             <p className="hero-subtitle">
               Join live pickup runs across 3 Wooden Center courts, 2 Hitch courts, SAC, and Sunset Rec, or host your own match and invite friends.
             </p>
@@ -111,7 +111,6 @@ function HoopsDashboard() {
 
         {filteredMatches.length === 0 ? (
           <div className="empty-matches-card">
-            <div className="empty-icon">🏀</div>
             <h3>No pickup games match your current filter.</h3>
             <p>Be the captain and set up the first run for your squad!</p>
             <button className="btn btn-gold" onClick={() => setShowCreateModal(true)}>
@@ -171,7 +170,7 @@ function HoopsDashboard() {
   );
 }
 
-function AuthScreen({ onLoginSuccess, isLiveDb }) {
+function AuthScreen() {
   const [mode, setMode] = useState('login');
 
   return (
@@ -179,7 +178,7 @@ function AuthScreen({ onLoginSuccess, isLiveDb }) {
       <div className="card">
         <h1 className="title">Bruin Hoops</h1>
         <p className="subtitle">Pickup basketball for UCLA students</p>
-        <AuthForm key={mode} mode={mode} onSuccess={onLoginSuccess} isLiveDb={isLiveDb} />
+        <AuthForm key={mode} mode={mode} />
         <button
           className="link-button"
           onClick={() => setMode(mode === 'register' ? 'login' : 'register')}
@@ -194,14 +193,15 @@ function AuthScreen({ onLoginSuccess, isLiveDb }) {
 }
 
 function AppContent() {
-  const { currentUser, login, isLiveDb } = useHoops();
+  const { currentUser, authChecked } = useHoops();
 
-  async function handleLoginSuccess(email) {
-    await login({ email });
+  // Avoid flashing the login screen while we check for an existing session
+  if (!authChecked) {
+    return null;
   }
 
   if (!currentUser) {
-    return <AuthScreen onLoginSuccess={handleLoginSuccess} isLiveDb={isLiveDb} />;
+    return <AuthScreen />;
   }
 
   return <HoopsDashboard />;

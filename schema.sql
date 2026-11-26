@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS user_profiles (
     display_name VARCHAR(100) NOT NULL,
     skill_level VARCHAR(50) NOT NULL DEFAULT 'Intermediate',
     preferred_court VARCHAR(100) NOT NULL DEFAULT 'John Wooden Center',
-    avatar VARCHAR(16) NOT NULL DEFAULT '🏀',
+    avatar VARCHAR(16) NOT NULL DEFAULT '',
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

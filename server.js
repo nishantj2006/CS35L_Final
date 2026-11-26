@@ -1,11 +1,18 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const pool = require('./db');
+const { startSession, endSession, requireAuth } = require('./middleware/auth');
+
+const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 
 const app = express();
-app.use(cors());
+// credentials: true lets the browser send the session cookie from the React app
+app.use(cors({ origin: CLIENT_ORIGIN, credentials: true }));
 app.use(express.json());
+app.use(cookieParser());
 
 function isUclaEmail(email) {
   return /^[^@\s]+@(g\.)?ucla\.edu$/.test(email);
@@ -36,7 +43,7 @@ app.post('/register', async (req, res) => {
   await pool.query('INSERT INTO users (email, password) VALUES ($1, $2)', [email, hash]);
   res.status(201).json({ message: 'Account created! You can now log in.' });
   } catch(err){
-    console.error('Regstration error:', err);
+    console.error('Registration error:', err);
     res.status(500).json({ message: 'Internal server error.'});
   }
 });
@@ -46,10 +53,11 @@ app.post('/login', async (req, res) => {
   const email = (req.body.email || '').trim().toLowerCase();
   const password = req.body.password || '';
 
-  const result = await pool.query('SELECT password FROM users WHERE email = $1', [email]);
+  const result = await pool.query('SELECT id, password FROM users WHERE email = $1', [email]);
   if (result.rows.length === 0 || !(await bcrypt.compare(password, result.rows[0].password))) {
     return res.status(401).json({ message: 'Invalid email or password.' });
   }
+  startSession(res, { id: result.rows[0].id });
   res.json({ message: 'Logged in!' });
  } catch (err){
    console.error('Login error:', err);
@@ -57,7 +65,14 @@ app.post('/login', async (req, res) => {
  }
 });
 
+app.post('/logout', (req, res) => {
+  endSession(res);
+  res.json({ message: 'Logged out.' });
+});
+
 const hoopsRoutes = require('./routes/hoopsRoutes');
-app.use('/api', hoopsRoutes);
+// /api/health stays public; every other /api route requires a logged-in user
+app.use('/api', hoopsRoutes.publicRouter);
+app.use('/api', requireAuth, hoopsRoutes.router);
 
 app.listen(5001, () => console.log('Server running on http://localhost:5001'));

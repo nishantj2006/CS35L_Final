@@ -26,7 +26,6 @@ export default function CourtFilter({
     <div className="filter-section">
       <div className="filter-header">
         <div className="search-bar">
-          <span className="search-icon">🔍</span>
           <input
             type="text"
             placeholder="Search by match title, court, or host..."

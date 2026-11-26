@@ -121,45 +121,6 @@ body {
   background: var(--ucla-gold-hover);
 }
 
-.demo-login-divider {
-  display: flex;
-  align-items: center;
-  text-align: center;
-  margin: 16px 0;
-  color: #94a3b8;
-  font-size: 12px;
-  text-transform: uppercase;
-}
-
-.demo-login-divider::before,
-.demo-login-divider::after {
-  content: '';
-  flex: 1;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.demo-login-divider span {
-  padding: 0 10px;
-}
-
-.demo-login-button {
-  width: 100%;
-  padding: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ucla-blue);
-  background: #f0f7ff;
-  border: 1px dashed #93c5fd;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.demo-login-button:hover {
-  background: #e0f0fe;
-  border-color: var(--ucla-blue);
-}
-
 .message {
   font-size: 13px;
   padding: 10px 12px;
@@ -292,7 +253,7 @@ body {
 .btn-icon {
   background: rgba(255, 255, 255, 0.15);
   color: white;
-  font-size: 18px;
+  font-size: 14px;
   padding: 8px 12px;
   position: relative;
 }
@@ -394,60 +355,6 @@ body {
   font-size: 11px;
   color: #64748b;
   margin-top: 2px;
-}
-
-.dropdown-users-list {
-  max-height: 240px;
-  overflow-y: auto;
-}
-
-.dropdown-user-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  background: none;
-  border: none;
-  border-bottom: 1px solid #f1f5f9;
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.15s;
-}
-
-.dropdown-user-item:hover {
-  background: #f0f7ff;
-}
-
-.dropdown-user-item.active {
-  background: #e0f2fe;
-}
-
-.item-avatar {
-  font-size: 20px;
-}
-
-.item-info {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.item-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: #1e293b;
-}
-
-.item-email {
-  font-size: 11px;
-  color: #64748b;
-}
-
-.item-check {
-  color: var(--ucla-blue);
-  font-weight: 800;
-  font-size: 14px;
 }
 
 .dropdown-footer {
@@ -581,7 +488,7 @@ body {
 
 .search-bar input {
   width: 100%;
-  padding: 9px 36px 9px 34px;
+  padding: 9px 36px 9px 12px;
   font-size: 14px;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
@@ -1423,7 +1330,8 @@ body {
 }
 
 .friend-avatar-badge {
-  font-size: 24px;
+  font-size: 16px;
+  font-weight: 700;
   background: white;
   width: 40px;
   height: 40px;
@@ -1625,21 +1533,6 @@ body {
 .pill-sm {
   font-size: 12px;
   padding: 4px 12px;
-}
-
-/* Database Connection Badge in Navbar */
-.db-status-pill {
-  font-weight: 700;
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-.db-status-pill.live {
-  color: #86efac;
-}
-
-.db-status-pill.offline {
-  color: var(--ucla-gold);
 }
 
 /* Secondary buttons inside white modals */

@@ -51,12 +51,12 @@ export default function FriendsModal({ onClose }) {
             ) : (
               myFriendUsers.map((friend) => (
                 <div key={friend.email} className="friend-card-row">
-                  <div className="friend-avatar-badge">{friend.avatar || '🏀'}</div>
+                  <div className="friend-avatar-badge">{(friend.name || '?').charAt(0).toUpperCase()}</div>
                   <div className="friend-details">
                     <span className="friend-name">{friend.name}</span>
                     <span className="friend-sub">{friend.email}</span>
                     <span className="friend-tags">
-                      📍 {friend.preferredCourt} • ⭐ {friend.skillLevel}
+                      {friend.preferredCourt} • {friend.skillLevel}
                     </span>
                   </div>
                   <span className="friend-connected-tag">✓ Friend</span>
@@ -82,12 +82,12 @@ export default function FriendsModal({ onClose }) {
                 const isFriend = friends.includes(user.email);
                 return (
                   <div key={user.email} className="friend-card-row">
-                    <div className="friend-avatar-badge">{user.avatar || '🏀'}</div>
+                    <div className="friend-avatar-badge">{(user.name || '?').charAt(0).toUpperCase()}</div>
                     <div className="friend-details">
                       <span className="friend-name">{user.name}</span>
                       <span className="friend-sub">{user.email}</span>
                       <span className="friend-tags">
-                        📍 {user.preferredCourt} • ⭐ {user.skillLevel}
+                        {user.preferredCourt} • {user.skillLevel}
                       </span>
                     </div>
 
@@ -97,7 +97,7 @@ export default function FriendsModal({ onClose }) {
                       ) : (
                         <button 
                           className="btn btn-secondary-sm"
-                          onClick={() => addFriend(user.email)}
+                          onClick={() => addFriend(user.email).catch((err) => window.alert(err.message))}
                         >
                           + Add Friend
                         </button>
