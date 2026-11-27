@@ -217,8 +217,8 @@ export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
 
           {/* If not in match and game is full */}
           {!isUserConfirmed && !waitlistEntry && isFull && (
-            <button className="btn btn-gold" onClick={handleJoin}>
-              ⏳ Join Waitlist (Position #{match.waitlist.length + 1})
+            <button className="btn btn-primary" disabled>
+              Game Full
             </button>
           )}
 

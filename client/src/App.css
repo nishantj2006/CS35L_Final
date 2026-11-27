@@ -658,6 +658,19 @@ body {
   color: #9d174d;
 }
 
+.pill-full {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.btn:disabled,
+.btn-primary-sm:disabled,
+.btn-primary-sm:disabled:hover {
+  background: #cbd5e1;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
 .card-match-title {
   margin: 0 0 6px;
   font-size: 17px;

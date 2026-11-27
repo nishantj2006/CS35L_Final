@@ -219,8 +219,9 @@ async function fetchFullMatches(db, matchIdFilter = null) {
 /**
  * Atomically adds a user to a match (confirmed roster or FIFO waitlist).
  * Must be called inside an open DB transaction with the match row locked or lockable.
+ * With allowWaitlist false, joining a full match is refused instead of waitlisting.
  */
-async function joinMatchInTx(client, matchId, user) {
+async function joinMatchInTx(client, matchId, user, { allowWaitlist = true } = {}) {
   const matchRes = await client.query(
     `SELECT id, max_players, status FROM matches WHERE id = $1 FOR UPDATE`,
     [matchId]
@@ -264,6 +265,10 @@ async function joinMatchInTx(client, matchId, user) {
       [matchId, user.id, assignedTeam]
     );
     return { status: 'confirmed', alreadyJoined: false };
+  }
+
+  if (!allowWaitlist) {
+    return { error: 'This game is full.', httpStatus: 409 };
   }
 
   const posRes = await client.query(
@@ -453,7 +458,7 @@ router.post('/matches', async (req, res) => {
   }
 });
 
-// Join a match (confirmed spot or FIFO waitlist)
+// Join a match; refused with 409 when the game is full
 router.post('/matches/:id/join', async (req, res) => {
   const matchId = Number(req.params.id);
   const { email } = req.user;
@@ -471,7 +476,7 @@ router.post('/matches/:id/join', async (req, res) => {
     }
     await ensureProfile(client, user);
 
-    const outcome = await joinMatchInTx(client, matchId, user);
+    const outcome = await joinMatchInTx(client, matchId, user, { allowWaitlist: false });
     if (outcome.error) {
       await client.query('ROLLBACK');
       return res.status(outcome.httpStatus || 400).json({ message: outcome.error });

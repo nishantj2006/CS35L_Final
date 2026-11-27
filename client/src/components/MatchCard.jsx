@@ -1,7 +1,7 @@
 import { useHoops } from '../context/HoopsContext';
 
 export default function MatchCard({ match, onSelectMatch, onOpenInvite }) {
-  const { currentUser } = useHoops();
+  const { currentUser, joinMatch } = useHoops();
 
   const confirmedCount = match.confirmedPlayers.length;
   const isFull = confirmedCount >= match.maxPlayers;
@@ -12,6 +12,14 @@ export default function MatchCard({ match, onSelectMatch, onOpenInvite }) {
   // Format percentage for capacity meter
   const fillPercentage = Math.min(100, Math.round((confirmedCount / match.maxPlayers) * 100));
 
+  async function handleJoin() {
+    try {
+      await joinMatch(match.id);
+    } catch (err) {
+      window.alert(err.message);
+    }
+  }
+
   return (
     <div className={`match-card ${isUserConfirmed ? 'user-joined' : ''}`}>
       {/* Top badges */}
@@ -20,6 +28,7 @@ export default function MatchCard({ match, onSelectMatch, onOpenInvite }) {
           <span className="location-text">{match.court}</span>
         </div>
         <div className="badge-group">
+          {isFull && <span className="pill pill-full">Full</span>}
           {match.isPrivate && <span className="pill pill-private">Private</span>}
           <span className="pill pill-format">{match.format}</span>
           <span className="pill pill-skill">{match.skillLevel}</span>
@@ -93,6 +102,16 @@ export default function MatchCard({ match, onSelectMatch, onOpenInvite }) {
           >
             View Roster
           </button>
+          {!isUserConfirmed && !waitlistEntry && (
+            <button
+              className="btn btn-primary-sm"
+              onClick={handleJoin}
+              disabled={isFull}
+              title={isFull ? 'This game is full' : 'Join this game'}
+            >
+              {isFull ? 'Full' : 'Join'}
+            </button>
+          )}
         </div>
       </div>
     </div>
