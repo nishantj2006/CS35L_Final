@@ -2,6 +2,19 @@ import { useState } from 'react';
 import { useHoops } from '../context/HoopsContext';
 import { UCLA_COURTS, GAME_FORMATS, SKILL_LEVELS } from '../data/uclaCourts';
 
+function todayString() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// "18:30" -> "6:30 PM"
+function formatClock(hhmm) {
+  const [h, m] = hhmm.split(':').map(Number);
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${suffix}`;
+}
+
 export default function CreateMatchModal({ onClose, onCreated }) {
   const { createMatch } = useHoops();
 
@@ -10,7 +23,8 @@ export default function CreateMatchModal({ onClose, onCreated }) {
   const [formatId, setFormatId] = useState(GAME_FORMATS[0].id);
   const [maxPlayers, setMaxPlayers] = useState(GAME_FORMATS[0].defaultMaxPlayers);
   const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
   const [skillLevel, setSkillLevel] = useState('');
   const [notes, setNotes] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
@@ -32,10 +46,21 @@ export default function CreateMatchModal({ onClose, onCreated }) {
     const missing = [];
     if (!title.trim()) missing.push('a title');
     if (!selectedCourt) missing.push('a court location');
-    if (!date.trim() || !time.trim()) missing.push('a date and time');
+    if (!date || !startTime || !endTime) missing.push('a date, start time, and end time');
     if (!skillLevel) missing.push('a skill level');
     if (missing.length > 0) {
       setError(`Please choose ${missing.join(', ')} before creating the match.`);
+      return;
+    }
+
+    // Built from local date/time fields, so this is the user's local time
+    const start = new Date(`${date}T${startTime}`);
+    if (start.getTime() <= Date.now()) {
+      setError('The game must start in the future.');
+      return;
+    }
+    if (endTime <= startTime) {
+      setError('The end time must be after the start time.');
       return;
     }
 
@@ -49,8 +74,9 @@ export default function CreateMatchModal({ onClose, onCreated }) {
         locationCategory: selectedCourt.category,
         format: fmt ? fmt.label : '5v5 Full-court',
         maxPlayers: Number(maxPlayers) || 10,
-        date: date.trim(),
-        time: time.trim(),
+        date: start.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }),
+        time: `${formatClock(startTime)} - ${formatClock(endTime)}`,
+        startsAt: start.toISOString(),
         skillLevel,
         notes,
         isPrivate
@@ -153,23 +179,35 @@ export default function CreateMatchModal({ onClose, onCreated }) {
             <div className="form-group">
               <label className="form-label">Date *</label>
               <input
-                type="text"
+                type="date"
                 className="form-input"
                 value={date}
+                min={todayString()}
                 onChange={(e) => setDate(e.target.value)}
-                placeholder="e.g. Today, Tomorrow, or Nov 17"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label">Start Time *</label>
+              <input
+                type="time"
+                className="form-input"
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
                 required
               />
             </div>
 
             <div className="form-group">
-              <label className="form-label">Time Window *</label>
+              <label className="form-label">End Time *</label>
               <input
-                type="text"
+                type="time"
                 className="form-input"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                placeholder="e.g. 6:00 PM - 8:00 PM"
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
                 required
               />
             </div>

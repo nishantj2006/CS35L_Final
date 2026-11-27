@@ -39,7 +39,7 @@ function asTrimmedString(value) {
 }
 
 // Returns a list of problems with a create-match request; empty means valid.
-function validateMatchInput({ title, court, date, time, skillLevel }) {
+function validateMatchInput({ title, court, date, time, startsAt, skillLevel }) {
   const errors = [];
   if (!asTrimmedString(title)) errors.push('title');
   if (!asTrimmedString(court)) {
@@ -47,7 +47,16 @@ function validateMatchInput({ title, court, date, time, skillLevel }) {
   } else if (!SUPPORTED_COURTS[court]) {
     errors.push('a supported UCLA court');
   }
-  if (!asTrimmedString(date) || !asTrimmedString(time)) errors.push('date and time');
+  if (!asTrimmedString(date) || !asTrimmedString(time)) {
+    errors.push('date and time');
+  } else {
+    const start = new Date(startsAt);
+    if (!startsAt || Number.isNaN(start.getTime())) {
+      errors.push('a valid start date and time');
+    } else if (start.getTime() <= Date.now()) {
+      errors.push('a start time in the future');
+    }
+  }
   if (!asTrimmedString(skillLevel)) {
     errors.push('skill level');
   } else if (!SKILL_LEVELS.includes(skillLevel)) {
@@ -100,12 +109,16 @@ async function ensureProfile(db, user) {
   );
 }
 
+// With no matchIdFilter this returns the feed: upcoming games only, soonest first.
+// start_time holds UTC wall-clock time, so compare against NOW() in UTC.
 async function fetchFullMatches(db, matchIdFilter = null) {
   const params = [];
   let whereClause = `WHERE m.status <> 'cancelled'`;
   if (matchIdFilter !== null) {
     params.push(matchIdFilter);
     whereClause += ` AND m.id = $1`;
+  } else {
+    whereClause += ` AND m.start_time > (NOW() AT TIME ZONE 'UTC')`;
   }
 
   const matchesResult = await db.query(
@@ -117,7 +130,7 @@ async function fetchFullMatches(db, matchIdFilter = null) {
      JOIN users u ON u.id = m.host_id
      LEFT JOIN user_profiles p ON p.user_id = u.id
      ${whereClause}
-     ORDER BY m.created_at DESC`,
+     ORDER BY m.start_time ASC NULLS LAST, m.created_at DESC`,
     params
   );
 
@@ -370,6 +383,7 @@ router.post('/matches', async (req, res) => {
     maxPlayers,
     date,
     time,
+    startsAt,
     skillLevel,
     notes,
     isPrivate,
@@ -398,9 +412,10 @@ router.post('/matches', async (req, res) => {
       `INSERT INTO matches (
          host_id, title, description, court, location_category,
          format, skill_level, match_date, time_window, max_players,
-         is_private, invite_code
+         is_private, invite_code, start_time
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+               ($13::timestamptz AT TIME ZONE 'UTC'))
        RETURNING id`,
       [
         host.id,
@@ -415,6 +430,7 @@ router.post('/matches', async (req, res) => {
         Math.min(30, Math.max(2, Number(maxPlayers) || 10)),
         Boolean(isPrivate),
         inviteCode,
+        new Date(startsAt).toISOString(),
       ]
     );
 
