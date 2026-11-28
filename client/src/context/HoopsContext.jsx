@@ -135,6 +135,18 @@ export function HoopsProvider({ children }) {
     await callApi('/api/notifications/read', { method: 'POST' });
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
   }
+  async function updateProfile(profileData) {
+    const data = await callApi('/api/users/me', {
+      method: 'PUT',
+      body: profileData,
+    });
+    setCurrentUser(data.user);
+    setAllUsers((prev) =>
+      prev.map((u) => (u.email === data.user.email ? data.user : u))
+    );
+    return data.user;
+  }
+
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
@@ -157,6 +169,7 @@ export function HoopsProvider({ children }) {
         inviteFriendToMatch,
         respondToInvite,
         addFriend,
+        updateProfile,
         markAllNotificationsRead,
         refreshAppData: loadAppData,
       }}

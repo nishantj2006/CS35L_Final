@@ -10,6 +10,7 @@ import NotificationModal from './components/NotificationModal';
 import FriendsModal from './components/FriendsModal';
 import AuthForm from './components/AuthForm';
 import './App.css';
+import ProfileModal from './components/ProfileModal';
 
 function HoopsDashboard() {
   const { currentUser, matches } = useHoops();
@@ -26,7 +27,7 @@ function HoopsDashboard() {
   const [showInviteModalMatch, setShowInviteModalMatch] = useState(null);
   const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [showFriendsModal, setShowFriendsModal] = useState(false);
-
+  const [showProfileModal, setShowProfileModal] = useState(false);
   function handleSelectCategory(cat) {
     setSelectedCategory(cat);
     setSelectedCourt('All');
@@ -65,6 +66,7 @@ function HoopsDashboard() {
         onOpenCreate={() => setShowCreateModal(true)}
         onOpenNotifications={() => setShowNotificationModal(true)}
         onOpenFriends={() => setShowFriendsModal(true)}
+        onOpenProfile={() => setShowProfileModal(true)}
       />
 
       <main className="hoops-container">
@@ -166,6 +168,10 @@ function HoopsDashboard() {
       {showFriendsModal && (
         <FriendsModal onClose={() => setShowFriendsModal(false)} />
       )}
+      {showProfileModal && (
+        <ProfileModal onClose={() => setShowProfileModal(false)} />
+      )}
+  );
     </div>
   );
 }
