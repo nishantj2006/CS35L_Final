@@ -9,9 +9,10 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS user_profiles (
     user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     display_name VARCHAR(100) NOT NULL,
+    position VARCHAR(50) NOT NULL DEFAULT '',
     skill_level VARCHAR(50) NOT NULL DEFAULT 'Intermediate',
     preferred_court VARCHAR(100) NOT NULL DEFAULT 'John Wooden Center',
-    avatar VARCHAR(16) NOT NULL DEFAULT '',
+    avatar TEXT NOT NULL DEFAULT '',
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

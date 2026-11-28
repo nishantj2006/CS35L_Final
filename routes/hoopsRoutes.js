@@ -82,7 +82,8 @@ async function getUserByEmail(db, email) {
             p.display_name AS raw_name,
             COALESCE(p.skill_level, 'Intermediate') AS "skillLevel",
             COALESCE(p.preferred_court, 'John Wooden Center') AS "preferredCourt",
-            COALESCE(p.avatar, '') AS avatar
+            COALESCE(p.avatar, '') AS avatar,
+            COALESCE(p.position, '') AS position
      FROM users u
      LEFT JOIN user_profiles p ON p.user_id = u.id
      WHERE LOWER(u.email) = LOWER($1)`,
@@ -97,6 +98,7 @@ async function getUserByEmail(db, email) {
     skillLevel: row.skillLevel,
     preferredCourt: row.preferredCourt,
     avatar: row.avatar,
+    position: row.position
   };
 }
 
@@ -333,7 +335,8 @@ router.get('/users', async (req, res) => {
               p.display_name AS raw_name,
               COALESCE(p.skill_level, 'Intermediate') AS "skillLevel",
               COALESCE(p.preferred_court, 'John Wooden Center') AS "preferredCourt",
-              COALESCE(p.avatar, '') AS avatar
+              COALESCE(p.avatar, '') AS avatar,
+              COALESCE(p.position, '') AS position
        FROM users u
        LEFT JOIN user_profiles p ON p.user_id = u.id
        ORDER BY u.id ASC`
@@ -345,6 +348,7 @@ router.get('/users', async (req, res) => {
       skillLevel: u.skillLevel,
       preferredCourt: u.preferredCourt,
       avatar: u.avatar,
+      position: u.position,
     }));
     res.json({ users });
   } catch (err) {
@@ -367,7 +371,53 @@ router.get('/users/me', async (req, res) => {
     res.status(500).json({ message: 'Failed to fetch user profile.' });
   }
 });
+const VALID_POSITIONS = [
+  'Point Guard (PG)',
+  'Shooting Guard (SG)',
+  'Small Forward (SF)',
+  'Power Forward (PF)',
+  'Center (C)',
+];
+// Create or update athlete profile (Story #4)
+router.put('/users/me', async (req, res) => {
+  const displayName = asTrimmedString(req.body.displayName);
+  const position = asTrimmedString(req.body.position);
+  const avatar = asTrimmedString(req.body.avatar);
 
+  if (!displayName || !position || !avatar) {
+    return res.status(400).json({ message: 'Please fill out all the criteria.' });
+  }
+  if (!VALID_POSITIONS.includes(position)) {
+    return res.status(400).json({ message: 'Please select a valid basketball position.' });
+  }
+  if (!avatar.startsWith('data:image/')) {
+    return res.status(400).json({ message: 'Please upload a valid image file.' });
+  }
+
+  try {
+    const existing = await getUserByEmail(pool, req.user.email);
+    if (!existing) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+
+    await pool.query(
+      `INSERT INTO user_profiles (user_id, display_name, position, avatar, updated_at)
+       VALUES ($1, $2, $3, $4, NOW())
+       ON CONFLICT (user_id)
+       DO UPDATE SET display_name = EXCLUDED.display_name,
+                     position = EXCLUDED.position,
+                     avatar = EXCLUDED.avatar,
+                     updated_at = NOW()`,
+      [existing.id, displayName, position, avatar]
+    );
+
+    const updatedUser = await getUserByEmail(pool, req.user.email);
+    res.json({ user: updatedUser });
+  } catch (err) {
+    console.error('Error updating athlete profile:', err);
+    res.status(500).json({ message: 'Failed to save athlete profile.' });
+  }
+});
 // List all active matches with rosters and waitlists
 router.get('/matches', async (req, res) => {
   try {

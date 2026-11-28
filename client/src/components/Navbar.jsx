@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useHoops } from '../context/HoopsContext';
 
-export default function Navbar({ onOpenCreate, onOpenNotifications, onOpenFriends }) {
+export default function Navbar({ onOpenCreate, onOpenNotifications, onOpenFriends, onOpenProfile }) {
   const { currentUser, logout, unreadCount } = useHoops();
   const [showAccountMenu, setShowAccountMenu] = useState(false);
 
@@ -24,6 +24,10 @@ export default function Navbar({ onOpenCreate, onOpenNotifications, onOpenFriend
 
           <button className="btn btn-secondary" onClick={onOpenFriends} title="UCLA Friends Directory">
             Friends
+          </button>
+
+          <button className="btn btn-secondary" onClick={onOpenProfile} title="Edit Athlete Profile">
+            Profile
           </button>
 
           <button
