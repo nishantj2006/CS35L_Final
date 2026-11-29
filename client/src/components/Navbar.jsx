@@ -1,9 +1,20 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useHoops } from '../context/HoopsContext';
 
 export default function Navbar({ onOpenCreate, onOpenNotifications, onOpenFriends, onOpenProfile }) {
   const { currentUser, logout, unreadCount } = useHoops();
   const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    function handleOutsideClick(e) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setShowAccountMenu(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
 
   return (
     <header className="navbar">
@@ -40,7 +51,7 @@ export default function Navbar({ onOpenCreate, onOpenNotifications, onOpenFriend
           </button>
 
           {/* User Profile & Account Menu */}
-          <div className="user-dropdown-container">
+          <div className="user-dropdown-container" ref={dropdownRef}>
             <button
               className="user-profile-btn"
               onClick={() => setShowAccountMenu(!showAccountMenu)}

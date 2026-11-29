@@ -54,7 +54,8 @@ export function HoopsProvider({ children }) {
 
   // On first load, restore the session from the cookie if there is one
   useEffect(() => {
-    loadAppData()
+    apiFetch('/api/session')
+      .then((data) => (data.authenticated ? loadAppData() : null))
       .catch(() => {})
       .finally(() => setAuthChecked(true));
   }, [loadAppData]);
@@ -109,10 +110,19 @@ export function HoopsProvider({ children }) {
   }
 
   async function inviteFriendToMatch(matchId, friendEmail) {
-    return callApi(`/api/matches/${matchId}/invite`, {
+    const data = await callApi(`/api/matches/${matchId}/invite`, {
       method: 'POST',
       body: { inviteeEmail: friendEmail },
     });
+    setMatches((prev) =>
+      prev.map((m) => {
+        if (m.id !== String(matchId)) return m;
+        const existing = m.invitedEmails || [];
+        if (existing.some((e) => e.toLowerCase() === friendEmail.toLowerCase())) return m;
+        return { ...m, invitedEmails: [...existing, friendEmail] };
+      })
+    );
+    return data;
   }
 
   async function respondToInvite(notificationId, accept) {

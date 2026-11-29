@@ -1,30 +1,42 @@
 import { useState } from 'react';
 import { useHoops } from '../context/HoopsContext';
 
-export default function InviteFriendsModal({ match, onClose }) {
+function sameEmail(a, b) {
+  return Boolean(a && b && a.toLowerCase() === b.toLowerCase());
+}
+
+export default function InviteFriendsModal({ match, onClose, onOpenFriends }) {
   const { currentUser, allUsers, friends, inviteFriendToMatch } = useHoops();
   const [searchTerm, setSearchTerm] = useState('');
   const [invitedEmails, setInvitedEmails] = useState([]);
+  const [sendingEmail, setSendingEmail] = useState(null);
   const [inviteError, setInviteError] = useState('');
   const [copied, setCopied] = useState(false);
 
   if (!match) return null;
 
-  // Filter friends
-  const friendUsers = allUsers.filter(u => friends.includes(u.email) && u.email !== currentUser?.email);
+  const friendUsers = allUsers.filter(
+    (u) => friends.some((f) => sameEmail(f, u.email)) && !sameEmail(u.email, currentUser?.email)
+  );
 
-  const displayedFriends = friendUsers.filter(u => 
-    u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    u.email.toLowerCase().includes(searchTerm.toLowerCase())
+  const displayedFriends = friendUsers.filter(
+    (u) =>
+      u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      u.email.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   async function handleInvite(friendEmail) {
     setInviteError('');
+    setSendingEmail(friendEmail);
     try {
       await inviteFriendToMatch(match.id, friendEmail);
-      setInvitedEmails(prev => [...prev, friendEmail]);
+      setInvitedEmails((prev) =>
+        prev.some((e) => sameEmail(e, friendEmail)) ? prev : [...prev, friendEmail]
+      );
     } catch (err) {
       setInviteError(err.message || 'Could not send invite.');
+    } finally {
+      setSendingEmail(null);
     }
   }
 
@@ -34,6 +46,8 @@ export default function InviteFriendsModal({ match, onClose }) {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
+
+  const persistedInvited = match.invitedEmails || [];
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -74,13 +88,32 @@ export default function InviteFriendsModal({ match, onClose }) {
         <div className="invite-friends-list">
           {displayedFriends.length === 0 ? (
             <div className="empty-friends-msg">
-              No matching friends found. Use the "Friends" tab on the navbar to add UCLA ballers to your network!
+              <p>
+                {friendUsers.length === 0
+                  ? 'You have not added any UCLA friends yet. Use the Friends tab to add UCLA ballers to your network.'
+                  : 'No matching friends found.'}
+              </p>
+              {onOpenFriends && (
+                <button
+                  type="button"
+                  className="btn btn-primary-sm"
+                  onClick={() => {
+                    onClose();
+                    onOpenFriends();
+                  }}
+                >
+                  Find & Add UCLA Players
+                </button>
+              )}
             </div>
           ) : (
             displayedFriends.map((friend) => {
-              const isAlreadyInMatch = match.confirmedPlayers.some(p => p.email === friend.email) ||
-                                       match.waitlist.some(p => p.email === friend.email);
-              const isAlreadyInvited = invitedEmails.includes(friend.email);
+              const isAlreadyInMatch =
+                match.confirmedPlayers.some((p) => sameEmail(p.email, friend.email)) ||
+                match.waitlist.some((p) => sameEmail(p.email, friend.email));
+              const isAlreadyInvited =
+                persistedInvited.some((e) => sameEmail(e, friend.email)) ||
+                invitedEmails.some((e) => sameEmail(e, friend.email));
 
               return (
                 <div key={friend.email} className="invite-friend-item">
@@ -96,11 +129,12 @@ export default function InviteFriendsModal({ match, onClose }) {
                     ) : isAlreadyInvited ? (
                       <span className="status-badge-success">✓ Invite Sent</span>
                     ) : (
-                      <button 
+                      <button
                         className="btn btn-primary-sm"
+                        disabled={sendingEmail === friend.email}
                         onClick={() => handleInvite(friend.email)}
                       >
-                        Send Invite
+                        {sendingEmail === friend.email ? 'Sending...' : 'Send Invite'}
                       </button>
                     )}
                   </div>
@@ -119,4 +153,3 @@ export default function InviteFriendsModal({ match, onClose }) {
     </div>
   );
 }
-

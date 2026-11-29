@@ -12,6 +12,10 @@ import AuthForm from './components/AuthForm';
 import './App.css';
 import ProfileModal from './components/ProfileModal';
 
+function sameEmail(a, b) {
+  return Boolean(a && b && a.toLowerCase() === b.toLowerCase());
+}
+
 function HoopsDashboard() {
   const { currentUser, matches } = useHoops();
 
@@ -33,8 +37,18 @@ function HoopsDashboard() {
     setSelectedCourt('All');
   }
 
+  const visibleMatches = matches.filter((match) => {
+    if (!match.isPrivate) return true;
+    return (
+      sameEmail(match.host.email, currentUser?.email) ||
+      match.confirmedPlayers.some((p) => sameEmail(p.email, currentUser?.email)) ||
+      match.waitlist.some((p) => sameEmail(p.email, currentUser?.email)) ||
+      (match.invitedEmails || []).some((email) => sameEmail(email, currentUser?.email))
+    );
+  });
+
   // Filter logic
-  const filteredMatches = matches.filter((match) => {
+  const filteredMatches = visibleMatches.filter((match) => {
     if (selectedCategory !== 'All Courts' && match.locationCategory !== selectedCategory) {
       return false;
     }
@@ -79,12 +93,12 @@ function HoopsDashboard() {
           </div>
           <div className="hero-stats">
             <div className="stat-card">
-              <span className="stat-num">{matches.length}</span>
+              <span className="stat-num">{visibleMatches.length}</span>
               <span className="stat-label">Active Runs</span>
             </div>
             <div className="stat-card">
               <span className="stat-num">
-                {matches.reduce((acc, m) => acc + m.confirmedPlayers.length, 0)}
+                {visibleMatches.reduce((acc, m) => acc + m.confirmedPlayers.length, 0)}
               </span>
               <span className="stat-label">Ballers Playing</span>
             </div>
@@ -133,9 +147,9 @@ function HoopsDashboard() {
         )}
       </main>
 
-      {activeMatch && (
+      {activeMatch && matches.find((m) => m.id === activeMatch.id) && (
         <MatchDetailModal
-          match={matches.find((m) => m.id === activeMatch.id) || activeMatch}
+          match={matches.find((m) => m.id === activeMatch.id)}
           onClose={() => setActiveMatch(null)}
           onOpenInvite={(m) => setShowInviteModalMatch(m)}
         />
@@ -148,10 +162,11 @@ function HoopsDashboard() {
         />
       )}
 
-      {showInviteModalMatch && (
+      {showInviteModalMatch && matches.find((m) => m.id === showInviteModalMatch.id) && (
         <InviteFriendsModal
-          match={matches.find((m) => m.id === showInviteModalMatch.id) || showInviteModalMatch}
+          match={matches.find((m) => m.id === showInviteModalMatch.id)}
           onClose={() => setShowInviteModalMatch(null)}
+          onOpenFriends={() => setShowFriendsModal(true)}
         />
       )}
 
@@ -159,8 +174,7 @@ function HoopsDashboard() {
         <NotificationModal
           onClose={() => setShowNotificationModal(false)}
           onSelectMatchById={(matchId) => {
-            const m = matches.find((match) => match.id === matchId);
-            if (m) setActiveMatch(m);
+            setActiveMatch({ id: String(matchId) });
           }}
         />
       )}
@@ -171,7 +185,6 @@ function HoopsDashboard() {
       {showProfileModal && (
         <ProfileModal onClose={() => setShowProfileModal(false)} />
       )}
-  );
     </div>
   );
 }

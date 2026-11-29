@@ -41,7 +41,8 @@ async function registerAndLogIn(page, email, password) {
     await page.getByRole('textbox', { name: 'UCLA Email' }).fill(email);
     await page.getByRole('textbox', { name: 'Password' }).fill(password);
     await page.getByRole('button', { name: 'Register' }).click();
-    
+    await expect(page.getByText('Account created! You can now log in.')).toBeVisible();
+
     await page.getByRole('button', { name: 'Already have an account? Log' }).click();
 
     await page.getByRole('textbox', { name: 'UCLA Email' }).fill(email);
@@ -56,17 +57,18 @@ test('a new user can create a game and see it in the feed', async function ({ pa
 
     await registerAndLogIn(page, email, password);
 
-    await page.getByRole('button', { name: 'Host a Match' }).click();
+    await page.getByRole('button', { name: '+ Host a Match', exact: true }).click();
 
     await page.getByRole('textbox', { name: 'e.g. Wooden Evening 5s /' }).fill(gameTitle); 
     await page.getByRole('combobox').first().selectOption('wooden-1');
     await page.locator('input[type="date"]').fill(futureDate());
-    await page.getByRole('textbox').nth(3).fill('19:00');
-    await page.getByRole('textbox').nth(4).fill('20:00');
+    await page.locator('input[type="time"]').nth(0).fill('19:00');
+    await page.locator('input[type="time"]').nth(1).fill('20:00');
     await page.getByRole('combobox').nth(2).selectOption('Competitive / Club');
     await page.getByRole('button', { name: 'Create Match' }).click();
+    await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
     await page.getByRole('button', { name: '✕' }).click();
-    await expect(page.getByText(gameTitle)).toBeVisible();
+    await expect(page.getByRole('main').getByRole('heading', { name: gameTitle })).toBeVisible();
 
 });
 

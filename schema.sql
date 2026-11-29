@@ -16,6 +16,10 @@ CREATE TABLE IF NOT EXISTS user_profiles (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Keep existing user_profiles tables compatible across schema revisions
+ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS position VARCHAR(50) NOT NULL DEFAULT '';
+ALTER TABLE user_profiles ALTER COLUMN avatar TYPE TEXT;
+
 -- Friendships / connections between UCLA players
 CREATE TABLE IF NOT EXISTS friendships (
     id SERIAL PRIMARY KEY,

@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { useHoops } from '../context/HoopsContext';
 
+function sameEmail(a, b) {
+  return Boolean(a && b && a.toLowerCase() === b.toLowerCase());
+}
+
 export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
   const { currentUser, joinMatch, leaveMatch, cancelMatch } = useHoops();
   const [copiedCode, setCopiedCode] = useState(false);
@@ -9,10 +13,12 @@ export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
 
   const confirmedCount = match.confirmedPlayers.length;
   const isFull = confirmedCount >= match.maxPlayers;
-  const isUserConfirmed = match.confirmedPlayers.some(p => p.email === currentUser?.email);
-  const waitlistEntry = match.waitlist.find(p => p.email === currentUser?.email);
-  const isHost = match.host.email === currentUser?.email;
+  const isUserConfirmed = match.confirmedPlayers.some(p => sameEmail(p.email, currentUser?.email));
+  const waitlistEntry = match.waitlist.find(p => sameEmail(p.email, currentUser?.email));
+  const isHost = sameEmail(match.host.email, currentUser?.email);
 
+  const isTeamFormat =
+    match.format.includes('5v5') || match.format.includes('3v3') || match.format.includes('4v4');
   const teamA = match.confirmedPlayers.filter(p => p.team === 'Team A');
   const teamB = match.confirmedPlayers.filter(p => p.team === 'Team B');
   const unassigned = match.confirmedPlayers.filter(p => p.team !== 'Team A' && p.team !== 'Team B');
@@ -104,62 +110,79 @@ export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
             </span>
           </div>
 
-          {/* Teams breakdown if 5v5 or 3v3 */}
-          {(match.format.includes('5v5') || match.format.includes('3v3') || match.format.includes('4v4')) && (
-            <div className="teams-grid">
-              <div className="team-column">
-                <div className="team-column-header team-a">
-                  <span>Team A</span>
-                  <span>{teamA.length} players</span>
+          {/* Teams breakdown for 5v5 / 3v3 / 4v4, unified roster for 1v1 / Shootaround */}
+          {isTeamFormat ? (
+            <>
+              <div className="teams-grid">
+                <div className="team-column">
+                  <div className="team-column-header team-a">
+                    <span>Team A</span>
+                    <span>{teamA.length} players</span>
+                  </div>
+                  <div className="player-list">
+                    {teamA.length === 0 && <div className="empty-slot-msg">No players yet</div>}
+                    {teamA.map((player, idx) => (
+                      <div key={player.email} className="player-row">
+                        <span className="player-num">#{idx + 1}</span>
+                        <span className="player-name">
+                          {player.name} {sameEmail(player.email, currentUser?.email) ? '(You)' : ''}
+                        </span>
+                        {player.isHost && <span className="host-tag">Host</span>}
+                        {player.promotedFromWaitlist && <span className="promoted-tag">Waitlist Auto-Bumped</span>}
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <div className="player-list">
-                  {teamA.length === 0 && <div className="empty-slot-msg">No players yet</div>}
-                  {teamA.map((player, idx) => (
-                    <div key={player.email} className="player-row">
-                      <span className="player-num">#{idx + 1}</span>
-                      <span className="player-name">
-                        {player.name} {player.email === currentUser?.email ? '(You)' : ''}
-                      </span>
-                      {player.isHost && <span className="host-tag">Host</span>}
-                      {player.promotedFromWaitlist && <span className="promoted-tag">Waitlist Auto-Bumped</span>}
-                    </div>
-                  ))}
+
+                <div className="team-column">
+                  <div className="team-column-header team-b">
+                    <span>Team B</span>
+                    <span>{teamB.length} players</span>
+                  </div>
+                  <div className="player-list">
+                    {teamB.length === 0 && <div className="empty-slot-msg">No players yet</div>}
+                    {teamB.map((player, idx) => (
+                      <div key={player.email} className="player-row">
+                        <span className="player-num">#{idx + 1}</span>
+                        <span className="player-name">
+                          {player.name} {sameEmail(player.email, currentUser?.email) ? '(You)' : ''}
+                        </span>
+                        {player.isHost && <span className="host-tag">Host</span>}
+                        {player.promotedFromWaitlist && <span className="promoted-tag">Waitlist Auto-Bumped</span>}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
 
-              <div className="team-column">
-                <div className="team-column-header team-b">
-                  <span>Team B</span>
-                  <span>{teamB.length} players</span>
-                </div>
-                <div className="player-list">
-                  {teamB.length === 0 && <div className="empty-slot-msg">No players yet</div>}
-                  {teamB.map((player, idx) => (
+              {unassigned.length > 0 && (
+                <div className="unassigned-list">
+                  <h4>Open Roster</h4>
+                  {unassigned.map((player, idx) => (
                     <div key={player.email} className="player-row">
                       <span className="player-num">#{idx + 1}</span>
                       <span className="player-name">
-                        {player.name} {player.email === currentUser?.email ? '(You)' : ''}
+                        {player.name} {sameEmail(player.email, currentUser?.email) ? '(You)' : ''}
                       </span>
                       {player.isHost && <span className="host-tag">Host</span>}
-                      {player.promotedFromWaitlist && <span className="promoted-tag">Waitlist Auto-Bumped</span>}
                     </div>
                   ))}
                 </div>
-              </div>
-            </div>
-          )}
-
-          {/* Unassigned / Single Roster view */}
-          {unassigned.length > 0 && (
-            <div className="unassigned-list">
-              <h4>Open Roster</h4>
-              {unassigned.map((player, idx) => (
+              )}
+            </>
+          ) : (
+            <div className="player-list">
+              {match.confirmedPlayers.length === 0 && (
+                <div className="empty-slot-msg">No confirmed players yet</div>
+              )}
+              {match.confirmedPlayers.map((player, idx) => (
                 <div key={player.email} className="player-row">
                   <span className="player-num">#{idx + 1}</span>
                   <span className="player-name">
-                    {player.name} {player.email === currentUser?.email ? '(You)' : ''}
+                    {player.name} {sameEmail(player.email, currentUser?.email) ? '(You)' : ''}
                   </span>
                   {player.isHost && <span className="host-tag">Host</span>}
+                  {player.promotedFromWaitlist && <span className="promoted-tag">Waitlist Auto-Bumped</span>}
                 </div>
               ))}
             </div>

@@ -1,6 +1,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const pool = require('../db');
+const { verifySessionCookie } = require('../middleware/auth');
 
 // Routes anyone can call (no login needed)
 const publicRouter = express.Router();
@@ -113,14 +114,33 @@ async function ensureProfile(db, user) {
 
 // With no matchIdFilter this returns the feed: upcoming games only, soonest first.
 // start_time holds UTC wall-clock time, so compare against NOW() in UTC.
-async function fetchFullMatches(db, matchIdFilter = null) {
+// Private matches are only visible to the host, confirmed/waitlisted players, or invitees.
+async function fetchFullMatches(db, matchIdFilter = null, viewerUserId = null) {
   const params = [];
   let whereClause = `WHERE m.status <> 'cancelled'`;
   if (matchIdFilter !== null) {
     params.push(matchIdFilter);
-    whereClause += ` AND m.id = $1`;
+    whereClause += ` AND m.id = $${params.length}`;
   } else {
     whereClause += ` AND m.start_time > (NOW() AT TIME ZONE 'UTC')`;
+    if (viewerUserId !== null) {
+      params.push(viewerUserId);
+      const v = `$${params.length}`;
+      whereClause += ` AND (
+        m.is_private = FALSE
+        OR m.host_id = ${v}
+        OR EXISTS (
+          SELECT 1 FROM match_participants mp
+          WHERE mp.match_id = m.id AND mp.user_id = ${v} AND mp.status IN ('confirmed', 'waitlist')
+        )
+        OR EXISTS (
+          SELECT 1 FROM match_invites mi
+          WHERE mi.match_id = m.id AND mi.invitee_id = ${v}
+        )
+      )`;
+    } else {
+      whereClause += ` AND m.is_private = FALSE`;
+    }
   }
 
   const matchesResult = await db.query(
@@ -141,24 +161,34 @@ async function fetchFullMatches(db, matchIdFilter = null) {
   }
 
   const matchIds = matchesResult.rows.map((r) => r.id);
-  const participantsResult = await db.query(
-    `SELECT mp.match_id,
-            mp.team,
-            mp.status,
-            mp.waitlist_position,
-            mp.promoted_from_waitlist,
-            mp.joined_at,
-            u.id AS user_id,
-            u.email,
-            p.display_name AS raw_name
-     FROM match_participants mp
-     JOIN users u ON u.id = mp.user_id
-     LEFT JOIN user_profiles p ON p.user_id = u.id
-     WHERE mp.match_id = ANY($1::int[])
-       AND mp.status IN ('confirmed', 'waitlist')
-     ORDER BY mp.waitlist_position ASC NULLS LAST, mp.joined_at ASC`,
-    [matchIds]
-  );
+  const [participantsResult, invitesResult] = await Promise.all([
+    db.query(
+      `SELECT mp.match_id,
+              mp.team,
+              mp.status,
+              mp.waitlist_position,
+              mp.promoted_from_waitlist,
+              mp.joined_at,
+              u.id AS user_id,
+              u.email,
+              p.display_name AS raw_name
+       FROM match_participants mp
+       JOIN users u ON u.id = mp.user_id
+       LEFT JOIN user_profiles p ON p.user_id = u.id
+       WHERE mp.match_id = ANY($1::int[])
+         AND mp.status IN ('confirmed', 'waitlist')
+       ORDER BY mp.waitlist_position ASC NULLS LAST, mp.joined_at ASC`,
+      [matchIds]
+    ),
+    db.query(
+      `SELECT mi.match_id, u.email
+       FROM match_invites mi
+       JOIN users u ON u.id = mi.invitee_id
+       WHERE mi.match_id = ANY($1::int[])
+         AND mi.status = 'pending'`,
+      [matchIds]
+    ),
+  ]);
 
   const byMatch = new Map();
   for (const row of matchesResult.rows) {
@@ -183,6 +213,7 @@ async function fetchFullMatches(db, matchIdFilter = null) {
       },
       confirmedPlayers: [],
       waitlist: [],
+      invitedEmails: [],
     });
   }
 
@@ -201,7 +232,7 @@ async function fetchFullMatches(db, matchIdFilter = null) {
         email: p.email,
         name: playerName,
         team: p.team,
-        isHost: p.email === match.host.email,
+        isHost: p.email.toLowerCase() === match.host.email.toLowerCase(),
         promotedFromWaitlist: p.promoted_from_waitlist,
         joinedAt: joinedTime,
       });
@@ -212,6 +243,13 @@ async function fetchFullMatches(db, matchIdFilter = null) {
         position: p.waitlist_position,
         joinedAt: joinedTime,
       });
+    }
+  }
+
+  for (const inv of invitesResult.rows) {
+    const match = byMatch.get(inv.match_id);
+    if (match && !match.invitedEmails.includes(inv.email)) {
+      match.invitedEmails.push(inv.email);
     }
   }
 
@@ -310,6 +348,17 @@ async function renumberWaitlist(client, matchId) {
     [matchId]
   );
 }
+
+// Silent session probe so logged-out visitors don't trigger a 401 console error
+publicRouter.get('/session', async (req, res) => {
+  try {
+    const outcome = await verifySessionCookie(req, res);
+    res.json({ authenticated: Boolean(outcome.user) });
+  } catch (err) {
+    console.error('Session check failed:', err);
+    res.status(500).json({ authenticated: false });
+  }
+});
 
 // Health check confirming PostgreSQL connectivity & match schema tables
 publicRouter.get('/health', async (req, res) => {
@@ -418,10 +467,10 @@ router.put('/users/me', async (req, res) => {
     res.status(500).json({ message: 'Failed to save athlete profile.' });
   }
 });
-// List all active matches with rosters and waitlists
+// List upcoming matches visible to the logged-in user
 router.get('/matches', async (req, res) => {
   try {
-    const matches = await fetchFullMatches(pool);
+    const matches = await fetchFullMatches(pool, null, req.user.id);
     res.json({ matches });
   } catch (err) {
     console.error('Error fetching matches:', err);
@@ -790,6 +839,15 @@ router.post('/matches/:id/invite', async (req, res) => {
     }
     const matchRow = matchRes.rows[0];
 
+    const alreadyRes = await client.query(
+      `SELECT status FROM match_participants WHERE match_id = $1 AND user_id = $2`,
+      [matchId, invitee.id]
+    );
+    if (alreadyRes.rows.length > 0 && ['confirmed', 'waitlist'].includes(alreadyRes.rows[0].status)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ message: `${invitee.name} is already in this match.` });
+    }
+
     const inviteRes = await client.query(
       `INSERT INTO match_invites (match_id, inviter_id, invitee_id, status)
        VALUES ($1, $2, $3, 'pending')
@@ -799,6 +857,12 @@ router.post('/matches/:id/invite', async (req, res) => {
       [matchId, inviter.id, invitee.id]
     );
     const inviteId = inviteRes.rows[0].id;
+
+    // Retire older unread notifications for this invite before inserting a fresh one
+    await client.query(
+      `UPDATE notifications SET is_read = TRUE WHERE invite_id = $1 AND user_id = $2`,
+      [inviteId, invitee.id]
+    );
 
     await client.query(
       `INSERT INTO notifications (user_id, type, title, message, match_id, invite_id)
@@ -853,18 +917,22 @@ router.post('/invites/:notificationId/respond', async (req, res) => {
     const { match_id: matchId, invite_id: inviteId } = notifRes.rows[0];
 
     const newStatus = accept ? 'accepted' : 'declined';
+    let joinResult = null;
+    if (accept && matchId) {
+      joinResult = await joinMatchInTx(client, matchId, user, { allowWaitlist: false });
+      if (joinResult.error) {
+        await client.query('ROLLBACK');
+        return res.status(joinResult.httpStatus || 400).json({ message: joinResult.error });
+      }
+    }
+
     if (inviteId) {
       await client.query(`UPDATE match_invites SET status = $1 WHERE id = $2`, [newStatus, inviteId]);
     }
     await client.query(`UPDATE notifications SET is_read = TRUE WHERE id = $1`, [notificationId]);
 
-    let joinResult = null;
-    if (accept && matchId) {
-      joinResult = await joinMatchInTx(client, matchId, user);
-    }
-
     await client.query('COMMIT');
-    const matches = await fetchFullMatches(pool);
+    const matches = await fetchFullMatches(pool, null, user.id);
     res.json({ success: true, status: newStatus, joinResult, matches });
   } catch (err) {
     await client.query('ROLLBACK');

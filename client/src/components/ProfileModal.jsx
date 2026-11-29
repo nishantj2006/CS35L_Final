@@ -26,6 +26,10 @@ export default function ProfileModal({ onClose }) {
       setError('Please upload a valid image file.');
       return;
     }
+    if (file.size > 3 * 1024 * 1024) {
+      setError('Please choose an image smaller than 3 MB.');
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = () => {

@@ -56,6 +56,7 @@ export default function NotificationModal({ onClose, onSelectMatchById }) {
                               await respondToInvite(notif.id, true);
                               if (onSelectMatchById && notif.matchId) {
                                 onSelectMatchById(notif.matchId);
+                                onClose();
                               }
                             })}
                           >
