@@ -171,7 +171,6 @@ function HoopsDashboard() {
       {showProfileModal && (
         <ProfileModal onClose={() => setShowProfileModal(false)} />
       )}
-  );
     </div>
   );
 }

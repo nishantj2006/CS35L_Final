@@ -75,4 +75,20 @@ const hoopsRoutes = require('./routes/hoopsRoutes');
 app.use('/api', hoopsRoutes.publicRouter);
 app.use('/api', requireAuth, hoopsRoutes.router);
 
-app.listen(5001, () => console.log('Server running on http://localhost:5001'));
+// schema.sql only creates missing tables, so databases set up before a column
+// was added need it added here. Each statement is safe to run on every start.
+async function upgradeSchema() {
+  await pool.query(`
+    ALTER TABLE IF EXISTS user_profiles ADD COLUMN IF NOT EXISTS position VARCHAR(50) NOT NULL DEFAULT '';
+    ALTER TABLE IF EXISTS user_profiles ALTER COLUMN avatar TYPE TEXT;
+  `);
+}
+
+upgradeSchema()
+  .then(() => {
+    app.listen(5001, () => console.log('Server running on http://localhost:5001'));
+  })
+  .catch((err) => {
+    console.error('Failed to upgrade database schema:', err.message);
+    process.exit(1);
+  });
