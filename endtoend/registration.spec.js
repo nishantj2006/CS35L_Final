@@ -16,7 +16,7 @@ test ('registration is blocked for non-ucla emails', async function ({ page }) {
 
 
 test ('registering an email that already exists shows an error', async function ({ page }) {
-    const email = `dupe${Date.now()}@g.ucla.edu`;
+    const email = `dupe${Date.now()}_${Math.random().toString(36).slice(2, 8)}@g.ucla.edu`;
     const password = 'Password123';
 
     await page.goto('/');
@@ -25,6 +25,7 @@ test ('registering an email that already exists shows an error', async function 
     await page.getByRole('textbox', { name: 'Password' }).fill(password);
 
     await page.getByRole('button', { name: 'Register' }).click();
+    await expect(page.getByText('Account created! You can now log in.')).toBeVisible();
 
     await page.goto('/');
     await page.getByRole('button', { name: 'Need an account? Register' }).click();
