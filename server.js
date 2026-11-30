@@ -40,11 +40,11 @@ app.post('/register', async (req, res) => {
   }
 
   const hash = await bcrypt.hash(password, 10);
-  await pool.query('INSERT INTO users (email, password) VALUES ($1, $2)', [email, hash]);
-  res.status(201).json({ message: 'Account created! You can now log in.' });
+  await pool.query('INSERT INTO users (email, password, email_verified) VALUES ($1, $2, $3)', [email, hash, false]);
+  res.status(201).json({ message: 'Account created! You can now log in.' });    
   } catch(err){
     console.error('Registration error:', err);
-    res.status(500).json({ message: 'Internal server error.'});
+    res.status(500).json({ message: 'Internal server error.'});   
   }
 });
 
@@ -81,6 +81,14 @@ async function upgradeSchema() {
   await pool.query(`
     ALTER TABLE IF EXISTS user_profiles ADD COLUMN IF NOT EXISTS position VARCHAR(50) NOT NULL DEFAULT '';
     ALTER TABLE IF EXISTS user_profiles ALTER COLUMN avatar TYPE TEXT;
+    ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT TRUE;
+    ALTER TABLE IF EXISTS users ALTER COLUMN email_verified SET DEFAULT FALSE;
+    CREATE TABLE IF NOT EXISTS email_verification_codes (
+      user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      code_hash VARCHAR(64) NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      attempts INT NOT NULL DEFAULT 0
+    );
   `);
 }
 
