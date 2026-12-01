@@ -5,6 +5,8 @@ const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const pool = require('./db');
 const { startSession, endSession, requireAuth } = require('./middleware/auth');
+const { createVerificationCode, checkVerificationCode } = require('./services/verification');
+const { sendVerificationCode, getLatestCode } = require('./services/email');
 
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 
@@ -38,10 +40,18 @@ app.post('/register', async (req, res) => {
   if (existing.rows.length > 0) {
     return res.status(409).json({ message: 'An account with this UCLA email already exists.' });
   }
-
   const hash = await bcrypt.hash(password, 10);
-  await pool.query('INSERT INTO users (email, password, email_verified) VALUES ($1, $2, $3)', [email, hash, false]);
-  res.status(201).json({ message: 'Account created! You can now log in.' });    
+  const newUser = await pool.query(
+    'INSERT INTO users (email, password) VALUES ($1, $2) RETURNING id',
+    [email, hash]
+  );
+  const userId = newUser.rows[0].id;
+  const code = await createVerificationCode(userId);
+  await sendVerificationCode(email, code);
+  res.status(201).json({
+    message: 'Account created! We sent a 6-digit code to your UCLA email.',
+    needsVerification: true,
+  });
   } catch(err){
     console.error('Registration error:', err);
     res.status(500).json({ message: 'Internal server error.'});   
@@ -49,17 +59,26 @@ app.post('/register', async (req, res) => {
 });
 
 app.post('/login', async (req, res) => {
- try{
+ try {
   const email = (req.body.email || '').trim().toLowerCase();
   const password = req.body.password || '';
 
-  const result = await pool.query('SELECT id, password FROM users WHERE email = $1', [email]);
-  if (result.rows.length === 0 || !(await bcrypt.compare(password, result.rows[0].password))) {
+  const result = await pool.query('SELECT id, password, email_verified FROM users WHERE email = $1', [email]);
+  const user = result.rows[0];
+
+  if (!user || !(await bcrypt.compare(password, user.password))) {
     return res.status(401).json({ message: 'Invalid email or password.' });
   }
-  startSession(res, { id: result.rows[0].id });
+
+  if (!user.email_verified) {
+    const code = await createVerificationCode(user.id);
+    await sendVerificationCode(email, code);
+    return res.status(403).json({ message: 'Please verify your UCLA email first. We sent you a new code.', needsVerification: true });
+  }
+
+  startSession(res, { id: user.id });
   res.json({ message: 'Logged in!' });
- } catch (err){
+ } catch (err) {
    console.error('Login error:', err);
    res.status(500).json({ message: 'Internal server error.' });
  }
@@ -69,6 +88,31 @@ app.post('/logout', (req, res) => {
   endSession(res);
   res.json({ message: 'Logged out.' });
 });
+
+app.post('/verify-email', async (req, res) => {
+  try {
+    const email = (req.body.email || '').trim().toLowerCase();
+    const code = (req.body.code || '').trim();
+
+    const result = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    const user = result.rows[0];
+    if (!user) {
+      return res.status(400).json({ message: 'Incorrect code. Please try again.' });
+    }
+
+    const check = await checkVerificationCode(user.id, code);
+    if (!check.ok) {
+      return res.status(400).json({ message: check.message });
+    }
+
+    startSession(res, { id: user.id });
+    res.json({ message: 'Email verified! You are now logged in.' });
+  } catch (err) {
+    console.error('Verify email error:', err);
+    res.status(500).json({ message: 'Internal server error.' });
+  }
+});
+
 
 const hoopsRoutes = require('./routes/hoopsRoutes');
 // /api/health stays public; every other /api route requires a logged-in user
@@ -85,9 +129,8 @@ async function upgradeSchema() {
     ALTER TABLE IF EXISTS users ALTER COLUMN email_verified SET DEFAULT FALSE;
     CREATE TABLE IF NOT EXISTS email_verification_codes (
       user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-      code_hash VARCHAR(64) NOT NULL,
-      expires_at TIMESTAMPTZ NOT NULL,
-      attempts INT NOT NULL DEFAULT 0
+      code VARCHAR(6) NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL
     );
   `);
 }

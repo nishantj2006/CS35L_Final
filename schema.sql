@@ -7,9 +7,8 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE TABLE IF NOT EXISTS email_verification_codes (
     user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    code_hash VARCHAR(64) NOT NULL,
-    expires_at TIMESTAMPTZ NOT NULL,
-    attempts INT NOT NULL DEFAULT 0
+    code VARCHAR(6) NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL
 );
 -- Optional player profile details kept separate so the users auth table stays untouched
 CREATE TABLE IF NOT EXISTS user_profiles (
