@@ -41,11 +41,21 @@ export default defineConfig({
     },
   ],
 
-  /* Run your local dev server before starting the tests */
-  // webServer: {
-  //   command: 'npm run start',
-  //   url: 'http://localhost:5173',
-  //   reuseExistingServer: !process.env.CI,
-  // },
+  /* Start the backend and frontend before the tests (PostgreSQL must already be running).
+     Servers that are already running locally are reused instead of started again. */
+  webServer: [
+    {
+      command: 'npm start',
+      url: 'http://localhost:5001/api/health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 30 * 1000,
+    },
+    {
+      command: 'npm run dev --prefix client',
+      url: 'http://localhost:5173',
+      reuseExistingServer: !process.env.CI,
+      timeout: 30 * 1000,
+    },
+  ],
 });
 
