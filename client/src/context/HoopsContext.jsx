@@ -73,7 +73,10 @@ export function HoopsProvider({ children }) {
     await apiFetch('/login', { method: 'POST', body: { email, password } });
     await loadAppData();
   }
-
+  async function verifyEmail(email, code){
+    await apiFetch('/verify-email', { method: 'POST', body: { email, code } });
+    await loadAppData();
+  }
   async function logout() {
     try {
       await apiFetch('/logout', { method: 'POST' });
@@ -171,6 +174,7 @@ export function HoopsProvider({ children }) {
         notifications,
         unreadCount,
         login,
+        verifyEmail,
         logout,
         createMatch,
         joinMatch,

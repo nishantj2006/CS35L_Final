@@ -112,6 +112,13 @@ app.post('/verify-email', async (req, res) => {
     res.status(500).json({ message: 'Internal server error.' });
   }
 });
+if (process.env.NODE_ENV !== 'production') {
+  app.get('/dev/latest-code', (req, res) => {
+    const email = (req.query.email || '').trim().toLowerCase();
+    res.json({ code: getLatestCode(email) || null });
+  });
+}
+
 
 
 const hoopsRoutes = require('./routes/hoopsRoutes');
