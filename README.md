@@ -177,6 +177,182 @@ Run `npm install` in both the project folder and `client/`, then restart both te
         └── components/      The pieces of the page: navbar, game cards, pop-ups
 ```
 
+## Architecture
+
+Bruin Hoops has three pieces: a React website that runs in your browser, an Express server, and a PostgreSQL database. The three diagrams below show how those pieces connect, what the database stores, and what actually happens when someone joins a game. They use the same names as the code, so you can follow along in the files.
+
+### 1. How the pieces fit together
+
+This is a component diagram. Every arrow is a real call in the code.
+
+```mermaid
+flowchart LR
+    subgraph Browser["Browser (React + Vite, port 5173)"]
+        UI["Components<br/>MatchCard, CreateMatchModal,<br/>FriendsModal, ProfileModal, ..."]
+        Ctx["HoopsContext<br/>shared app state<br/>refreshes every 10 s"]
+        Api["api.js<br/>apiFetch()"]
+        UI --> Ctx
+        Ctx --> Api
+    end
+
+    subgraph Server["Express server (server.js, port 5001)"]
+        AuthRoutes["/register, /login, /logout"]
+        Public["publicRouter<br/>/api/session, /api/health"]
+        Guard["requireAuth<br/>middleware/auth.js"]
+        Routes["router (routes/hoopsRoutes.js)<br/>matches, friends, invites,<br/>notifications, profiles"]
+        Guard --> Routes
+    end
+
+    DB[("PostgreSQL<br/>cs35l_db<br/>(db.js connection pool)")]
+
+    Api -- "JSON over HTTP<br/>+ session cookie" --> AuthRoutes
+    Api --> Public
+    Api --> Guard
+    AuthRoutes -- "bcrypt check,<br/>sets JWT cookie" --> DB
+    Public --> DB
+    Routes -- "SQL queries<br/>and transactions" --> DB
+```
+
+**What to notice:**
+
+- **One way in.** Every request from the website goes through `apiFetch()` in `api.js`. It sends the login cookie along and turns any server error into a message the page can show.
+- **A guard in front of almost everything.** Only signing up, logging in, logging out, `/api/session` and `/api/health` are open to everyone. Every other `/api` route sits behind `requireAuth`, which checks the signed cookie and tells the route who you are (`req.user`). The website never gets to say who you are.
+- **The database is the source of truth.** The website doesn't keep its own copy of games. `HoopsContext` asks the server for fresh data when you log in and every 10 seconds after that, so everyone sees the same feed.
+
+### 2. What the database stores
+
+This is an entity-relationship diagram of `schema.sql`.
+
+```mermaid
+erDiagram
+    users ||--o| user_profiles : "has"
+    users ||--o{ matches : "hosts"
+    users ||--o{ match_participants : "plays in"
+    matches ||--o{ match_participants : "roster of"
+    users ||--o{ friendships : "adds"
+    users ||--o{ friendships : "is added by"
+    matches ||--o{ match_invites : "invites to"
+    users ||--o{ match_invites : "sends"
+    users ||--o{ match_invites : "receives"
+    users ||--o{ notifications : "gets"
+    matches |o--o{ notifications : "about"
+    match_invites |o--o{ notifications : "about"
+
+    users {
+        int id PK
+        string email UK "UCLA emails only"
+        string password "bcrypt hash"
+    }
+    user_profiles {
+        int user_id PK, FK
+        string display_name
+        string position
+        string skill_level
+        text avatar
+    }
+    matches {
+        int id PK
+        int host_id FK
+        string title
+        string court
+        string format
+        timestamp start_time "UTC, used to hide past games"
+        int max_players "2 to 30"
+        boolean is_private
+        string status "scheduled, in_progress, completed, cancelled"
+    }
+    match_participants {
+        int match_id FK
+        int user_id FK
+        string team "Team A or Team B"
+        string status "confirmed, waitlist, dropped"
+        int waitlist_position
+    }
+    friendships {
+        int user_id FK
+        int friend_id FK
+        string status
+    }
+    match_invites {
+        int id PK
+        int match_id FK
+        int inviter_id FK
+        int invitee_id FK
+        string status "pending, accepted, declined"
+    }
+    notifications {
+        int id PK
+        int user_id FK
+        int match_id FK
+        int invite_id FK
+        string type
+        boolean is_read
+    }
+```
+
+**What to notice:**
+
+- **Login data and profile data are separate.** `users` holds only what's needed to log in. Everything you can edit about yourself lives in `user_profiles`, so changing your profile never touches your password.
+- **The roster is its own table.** `match_participants` links players to games and records which team each player is on. A database rule (`UNIQUE (match_id, user_id)`) makes it impossible to be on the same game twice.
+- **Deleting cleans up after itself.** Every link uses `ON DELETE CASCADE`, so deleting a user or game removes their roster spots, invites and notifications too.
+- **Only part of each table is shown.** The diagram leaves out timestamps and a few display fields to stay readable. `schema.sql` has every column.
+
+### 3. What happens when you click Join
+
+This is a sequence diagram. It follows one click through the whole system, and it shows the two safety checks: you have to be logged in, and you can't join a full game.
+
+```mermaid
+sequenceDiagram
+    actor Player
+    participant Card as MatchCard.jsx
+    participant Ctx as HoopsContext
+    participant Auth as requireAuth
+    participant Route as POST /api/matches/:id/join
+    participant DB as PostgreSQL
+
+    Player->>Card: clicks Join
+    Note over Card: Button is already disabled<br/>if the game looks full
+    Card->>Ctx: joinMatch(matchId)
+    Ctx->>Auth: apiFetch sends the request with the session cookie
+    Auth->>Auth: verify the JWT signature
+    Auth->>DB: SELECT the user from the id in the token
+    alt no cookie, or it expired
+        Auth-->>Ctx: 401 Please log in
+        Ctx-->>Player: signed out, back to the login screen
+    else valid session
+        Auth->>Route: next() with req.user set
+        Route->>DB: BEGIN
+        Route->>DB: SELECT the match FOR UPDATE (locks the row)
+        Route->>DB: count confirmed players
+        alt a spot is open
+            Route->>DB: INSERT into match_participants on the smaller team
+            Route->>DB: COMMIT
+            Route->>DB: reload the match with its roster
+            Route-->>Ctx: 200 with the updated match
+            Ctx-->>Card: replaceMatch() shows the new roster
+        else the game is full
+            Route->>DB: ROLLBACK
+            Route-->>Ctx: 409 This game is full
+            Ctx-->>Card: throws the error
+            Card-->>Player: pop-up says This game is full
+        end
+    end
+```
+
+**What to notice:**
+
+- **The full-game rule is checked twice, on purpose.** The disabled button is just for convenience. The real check happens on the server, because anyone can send a request without using our page.
+- **The lock prevents a race.** `FOR UPDATE` locks the game's row until the transaction finishes. If two people click Join on the last spot at the same moment, the second request waits, sees the game is now full, and gets a 409. The game can't end up overfilled.
+- **Teams balance automatically.** A new player goes onto whichever team has fewer people (`joinMatchInTx` in `routes/hoopsRoutes.js`).
+
+### How the diagrams fit together
+
+All three describe the same system from different angles:
+
+- **Diagram 1** shows which parts of the code talk to each other.
+- **Diagram 2** shows the tables that the routes in diagram 1 read and write.
+- **Diagram 3** zooms in on a single request. It goes through `HoopsContext` and `requireAuth` from diagram 1 and writes to the `matches` and `match_participants` tables from diagram 2.
+
 ## Tech stack
 
 React and Vite on the front end, Node.js and Express on the back end, and PostgreSQL for the database. Logins use signed cookies (JWT), passwords are hashed with bcrypt, and the tests use Playwright.
