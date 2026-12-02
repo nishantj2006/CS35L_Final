@@ -1,13 +1,8 @@
 import { useState } from 'react';
 import { useHoops } from '../context/HoopsContext';
+import { BASKETBALL_POSITIONS } from '../data/positions';
 
-const POSITIONS = [
-  'Point Guard (PG)',
-  'Shooting Guard (SG)',
-  'Small Forward (SF)',
-  'Power Forward (PF)',
-  'Center (C)',
-];
+const POSITIONS = BASKETBALL_POSITIONS.map((p) => p.value);
 
 export default function ProfileModal({ onClose }) {
   const { currentUser, updateProfile } = useHoops();

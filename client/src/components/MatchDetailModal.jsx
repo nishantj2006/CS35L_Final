@@ -1,15 +1,35 @@
 import { useState } from 'react';
 import { useHoops } from '../context/HoopsContext';
+import { sameEmail } from '../data/positions';
 
-function sameEmail(a, b) {
-  return Boolean(a && b && a.toLowerCase() === b.toLowerCase());
-}
-
-export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
-  const { currentUser, joinMatch, leaveMatch, cancelMatch } = useHoops();
+export default function MatchDetailModal({ match, onClose, onOpenInvite, onSelectPlayer }) {
+  const { currentUser, allUsers, joinMatch, leaveMatch, cancelMatch } = useHoops();
   const [copiedCode, setCopiedCode] = useState(false);
 
   if (!match) return null;
+
+  function handleViewPlayer(player) {
+    if (!onSelectPlayer) return;
+    const fullUser = allUsers.find((u) => sameEmail(u.email, player.email));
+    onSelectPlayer(fullUser || { email: player.email, name: player.name });
+  }
+
+  function renderPlayerName(player, extraClass = 'player-name') {
+    const label = `${player.name} ${sameEmail(player.email, currentUser?.email) ? '(You)' : ''}`;
+    if (!onSelectPlayer) {
+      return <span className={extraClass}>{label}</span>;
+    }
+    return (
+      <button
+        type="button"
+        className={`${extraClass} player-name-btn`}
+        onClick={() => handleViewPlayer(player)}
+        title={`View ${player.name}'s Athlete Profile`}
+      >
+        {label}
+      </button>
+    );
+  }
 
   const confirmedCount = match.confirmedPlayers.length;
   const isFull = confirmedCount >= match.maxPlayers;
@@ -124,9 +144,7 @@ export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
                     {teamA.map((player, idx) => (
                       <div key={player.email} className="player-row">
                         <span className="player-num">#{idx + 1}</span>
-                        <span className="player-name">
-                          {player.name} {sameEmail(player.email, currentUser?.email) ? '(You)' : ''}
-                        </span>
+                        {renderPlayerName(player)}
                         {player.isHost && <span className="host-tag">Host</span>}
                         {player.promotedFromWaitlist && <span className="promoted-tag">Waitlist Auto-Bumped</span>}
                       </div>
@@ -144,9 +162,7 @@ export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
                     {teamB.map((player, idx) => (
                       <div key={player.email} className="player-row">
                         <span className="player-num">#{idx + 1}</span>
-                        <span className="player-name">
-                          {player.name} {sameEmail(player.email, currentUser?.email) ? '(You)' : ''}
-                        </span>
+                        {renderPlayerName(player)}
                         {player.isHost && <span className="host-tag">Host</span>}
                         {player.promotedFromWaitlist && <span className="promoted-tag">Waitlist Auto-Bumped</span>}
                       </div>
@@ -161,9 +177,7 @@ export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
                   {unassigned.map((player, idx) => (
                     <div key={player.email} className="player-row">
                       <span className="player-num">#{idx + 1}</span>
-                      <span className="player-name">
-                        {player.name} {sameEmail(player.email, currentUser?.email) ? '(You)' : ''}
-                      </span>
+                      {renderPlayerName(player)}
                       {player.isHost && <span className="host-tag">Host</span>}
                     </div>
                   ))}
@@ -178,9 +192,7 @@ export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
               {match.confirmedPlayers.map((player, idx) => (
                 <div key={player.email} className="player-row">
                   <span className="player-num">#{idx + 1}</span>
-                  <span className="player-name">
-                    {player.name} {sameEmail(player.email, currentUser?.email) ? '(You)' : ''}
-                  </span>
+                  {renderPlayerName(player)}
                   {player.isHost && <span className="host-tag">Host</span>}
                   {player.promotedFromWaitlist && <span className="promoted-tag">Waitlist Auto-Bumped</span>}
                 </div>
@@ -205,9 +217,7 @@ export default function MatchDetailModal({ match, onClose, onOpenInvite }) {
               {match.waitlist.map((waiter) => (
                 <div key={waiter.email} className="waitlist-row">
                   <span className="waitlist-pos">Waitlist #{waiter.position}</span>
-                  <span className="waitlist-name">
-                    {waiter.name} {waiter.email === currentUser?.email ? '(You)' : ''}
-                  </span>
+                  {renderPlayerName(waiter, 'waitlist-name')}
                   <span className="waitlist-time">Joined {waiter.joinedAt}</span>
                 </div>
               ))}

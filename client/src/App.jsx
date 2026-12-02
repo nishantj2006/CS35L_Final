@@ -11,13 +11,11 @@ import FriendsModal from './components/FriendsModal';
 import AuthForm from './components/AuthForm';
 import './App.css';
 import ProfileModal from './components/ProfileModal';
-
-function sameEmail(a, b) {
-  return Boolean(a && b && a.toLowerCase() === b.toLowerCase());
-}
+import PlayerProfileModal from './components/PlayerProfileModal';
+import { sameEmail } from './data/positions';
 
 function HoopsDashboard() {
-  const { currentUser, matches } = useHoops();
+  const { currentUser, allUsers, matches } = useHoops();
 
   // Filters & Search
   const [selectedCategory, setSelectedCategory] = useState('All Courts');
@@ -32,6 +30,7 @@ function HoopsDashboard() {
   const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [showFriendsModal, setShowFriendsModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [selectedPlayer, setSelectedPlayer] = useState(null);
   function handleSelectCategory(cat) {
     setSelectedCategory(cat);
     setSelectedCourt('All');
@@ -152,6 +151,7 @@ function HoopsDashboard() {
           match={matches.find((m) => m.id === activeMatch.id)}
           onClose={() => setActiveMatch(null)}
           onOpenInvite={(m) => setShowInviteModalMatch(m)}
+          onSelectPlayer={(player) => setSelectedPlayer(player)}
         />
       )}
 
@@ -180,10 +180,23 @@ function HoopsDashboard() {
       )}
 
       {showFriendsModal && (
-        <FriendsModal onClose={() => setShowFriendsModal(false)} />
+        <FriendsModal
+          onClose={() => setShowFriendsModal(false)}
+          onSelectPlayer={(player) => setSelectedPlayer(player)}
+        />
       )}
       {showProfileModal && (
         <ProfileModal onClose={() => setShowProfileModal(false)} />
+      )}
+      {selectedPlayer && (
+        <PlayerProfileModal
+          player={
+            allUsers.find((u) => sameEmail(u.email, selectedPlayer.email)) ||
+            selectedPlayer
+          }
+          onClose={() => setSelectedPlayer(null)}
+          onEditOwnProfile={() => setShowProfileModal(true)}
+        />
       )}
     </div>
   );

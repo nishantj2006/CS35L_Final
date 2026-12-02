@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { useHoops } from '../context/HoopsContext';
-
-function sameEmail(a, b) {
-  return Boolean(a && b && a.toLowerCase() === b.toLowerCase());
-}
+import { sameEmail } from '../data/positions';
+import PlayerAvatar from './PlayerAvatar';
 
 export default function InviteFriendsModal({ match, onClose, onOpenFriends }) {
   const { currentUser, allUsers, friends, inviteFriendToMatch } = useHoops();
@@ -117,7 +115,7 @@ export default function InviteFriendsModal({ match, onClose, onOpenFriends }) {
 
               return (
                 <div key={friend.email} className="invite-friend-item">
-                  <div className="friend-avatar-badge">{(friend.name || '?').charAt(0).toUpperCase()}</div>
+                  <PlayerAvatar user={friend} />
                   <div className="friend-details">
                     <span className="friend-name">{friend.name}</span>
                     <span className="friend-sub">{friend.email} • {friend.skillLevel}</span>
