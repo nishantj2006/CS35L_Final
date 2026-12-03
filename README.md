@@ -391,3 +391,7 @@ All three describe the same system from different angles:
 ## Tech stack
 
 React and Vite on the front end, Node.js and Express on the back end, and PostgreSQL for the database. Logins use signed cookies (JWT), passwords are hashed with bcrypt, verification emails go out through Nodemailer, and the tests use Playwright.
+
+## AI disclosure
+
+Claude Fable 5.2 was used to verify and test the instructions and diagrams in this README.
