@@ -25,7 +25,7 @@ test ('registering an email that already exists shows an error', async function 
     await page.getByRole('textbox', { name: 'Password' }).fill(password);
 
     await page.getByRole('button', { name: 'Register' }).click();
-    await expect(page.getByText('Account created! You can now log in.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
 
     await page.goto('/');
     await page.getByRole('button', { name: 'Need an account? Register' }).click();

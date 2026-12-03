@@ -21,12 +21,12 @@ async function registerAndLogIn(page, email, password) {
   await page.getByRole('textbox', { name: 'UCLA Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Register' }).click();
-  await expect(page.getByText('Account created! You can now log in.')).toBeVisible();
-
-  await page.getByRole('button', { name: 'Already have an account? Log' }).click();
-  await page.getByRole('textbox', { name: 'UCLA Email' }).fill(email);
-  await page.getByRole('textbox', { name: 'Password' }).fill(password);
-  await page.getByRole('button', { name: 'Log In' }).click();
+  
+  await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
+  const response = await page.request.get('http://localhost:5001/dev/latest-code?email=' + email);
+  const data = await response.json();
+  await page.getByRole('textbox', { name: 'Verification Code' }).fill(data.code);
+  await page.getByRole('button', { name: 'Verify' }).click();
   await expect(page.getByRole('button', { name: '+ Host a Match', exact: true })).toBeVisible();
 }
 
