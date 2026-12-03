@@ -6,13 +6,14 @@ Built for CS 35L.
 
 ## What you can do
 
-- **Sign up with your UCLA email.** Only `@ucla.edu` and `@g.ucla.edu` addresses can make an account.
+- **Sign up with your UCLA email.** Only `@ucla.edu` and `@g.ucla.edu` addresses can make an account, and you confirm it with a 6-digit code before your first login.
 - **Host a game** at Wooden, Hitch, the SAC, or Sunset Rec. Pick the date, time, skill level, and how many players you want.
 - **Browse upcoming games.** The feed shows games that haven't started yet, soonest first, and you can filter by court or search by title, court, or host.
 - **Join a game** with one click. Teams are balanced automatically, and full games are clearly marked.
 - **Add friends and invite them** to your games. Invites show up in their notifications.
 - **Make a game private** so only the people you invite can see it.
 - **Set up your profile** with a display name, position, and photo.
+- **Find other players** by name, email, or position, and open their profile card to add them as a friend.
 
 ## What you'll need
 
@@ -75,6 +76,13 @@ Open `.env` and change two things:
 
 The other values (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`) should already work if you used the defaults.
 
+**Verification emails are optional.** New accounts need a 6-digit code to finish signing up. By default, no real email is sent: the server just prints the code in its terminal (see step 5), which is all you need for running the app locally or for a demo. If you do want codes emailed for real, add a Gmail address and a Gmail [app password](https://support.google.com/accounts/answer/185833) to `.env`:
+
+```
+EMAIL_USER=yourname@gmail.com
+EMAIL_APP_PASSWORD=your_16_character_app_password
+```
+
 Don't commit your `.env` file. It's already in `.gitignore`.
 
 ### 4. Install dependencies
@@ -96,7 +104,11 @@ You'll need **two terminal windows**, one for the server and one for the website
 npm start
 ```
 
-You should see `Server running on http://localhost:5001`.
+You should see `Server running on http://localhost:5001`. Keep this window where you can see it, because this is where verification codes show up when someone signs up:
+
+```
+[dev email] Verification code for joe.bruin@g.ucla.edu: 482913
+```
 
 **Terminal 2, the website:**
 
@@ -112,14 +124,17 @@ Now open **http://localhost:5173** in your browser. That's the app.
 The database starts out empty, so here's a quick way to see everything working:
 
 1. Click **Need an account? Register** and sign up with any UCLA-style email, like `joe.bruin@g.ucla.edu`. Passwords need at least 8 characters, with an uppercase letter, a lowercase letter, and a number or symbol.
-2. Log in and click **+ Host a Match** to create a game.
-3. Open a private/incognito window, register a second account, and you'll see the first account's game in the feed. Hit **Join**.
+2. You'll land on a **Verify your email** screen. Look in Terminal 1 for the `[dev email]` line, type the 6-digit code, and click **Verify**. That logs you straight in. Codes expire after 10 minutes.
+3. Click **+ Host a Match** to create a game.
+4. Open a private/incognito window, register and verify a second account, and you'll see the first account's game in the feed. Hit **Join**.
+
+If you don't have Terminal 1 handy, you can also see the latest code for an email by visiting `http://localhost:5001/dev/latest-code?email=joe.bruin@g.ucla.edu`. That page only exists to make local testing and demos easier, which is how our tests get the code too.
 
 The feed refreshes every 10 seconds, so changes from the other account show up on their own.
 
 ## Running the tests
 
-We have end-to-end tests that open a real browser and click through the app: registering, creating a game, and joining someone else's game.
+We have end-to-end tests that open a real browser and click through the app: registering and verifying an account, creating a game, joining someone else's game, and searching for players by position.
 
 The first time, install the browser that Playwright uses:
 
@@ -154,6 +169,12 @@ The database exists but the tables don't. Run the `psql ... -f schema.sql` comma
 **`EADDRINUSE` / port already in use**
 Something is already running on port 5001 or 5173, usually an old copy of the app in another terminal. Close it and try again. On Mac you can find it with `lsof -i :5001`.
 
+**I never got a verification code**
+Unless you set up `EMAIL_USER` and `EMAIL_APP_PASSWORD`, codes aren't emailed. Look for the `[dev email]` line in Terminal 1 instead.
+
+**"This code has expired"**
+Codes last 10 minutes. Refresh the page and log in with your email and password. You'll get a fresh code and land back on the verify screen.
+
 **The page loads but you can't log in, or nothing shows up**
 Make sure the server (Terminal 1) is still running. The website can't do anything without it.
 
@@ -163,8 +184,9 @@ Run `npm install` in both the project folder and `client/`, then restart both te
 ## How the project is laid out
 
 ```
-├── server.js            Starts the server, handles sign-up, login, and logout
+├── server.js            Starts the server, handles sign-up, email verification, login, and logout
 ├── middleware/auth.js   Checks the login cookie on every request
+├── services/            Creates and checks verification codes, and sends (or prints) them
 ├── routes/hoopsRoutes.js  Everything else: games, friends, invites, notifications, profiles
 ├── db.js                Connects to PostgreSQL
 ├── schema.sql           The database tables
@@ -196,7 +218,9 @@ flowchart LR
     end
 
     subgraph Server["Express server (server.js, port 5001)"]
-        AuthRoutes["/register, /login, /logout"]
+        AuthRoutes["/register, /verify-email,<br/>/login, /logout"]
+        Services["services/<br/>verification.js, email.js"]
+        AuthRoutes -- "make and check<br/>6-digit codes" --> Services
         Public["publicRouter<br/>/api/session, /api/health"]
         Guard["requireAuth<br/>middleware/auth.js"]
         Routes["router (routes/hoopsRoutes.js)<br/>matches, friends, invites,<br/>notifications, profiles"]
@@ -209,6 +233,8 @@ flowchart LR
     Api --> Public
     Api --> Guard
     AuthRoutes -- "bcrypt check,<br/>sets JWT cookie" --> DB
+    Services -- "store codes,<br/>mark verified" --> DB
+    Services -. "code by Gmail,<br/>or printed in terminal" .-> Mail(["Player's inbox<br/>or server terminal"])
     Public --> DB
     Routes -- "SQL queries<br/>and transactions" --> DB
 ```
@@ -216,7 +242,8 @@ flowchart LR
 **What to notice:**
 
 - **One way in.** Every request from the website goes through `apiFetch()` in `api.js`. It sends the login cookie along and turns any server error into a message the page can show.
-- **A guard in front of almost everything.** Only signing up, logging in, logging out, `/api/session` and `/api/health` are open to everyone. Every other `/api` route sits behind `requireAuth`, which checks the signed cookie and tells the route who you are (`req.user`). The website never gets to say who you are.
+- **You can't log in until your email is verified.** `/register` saves a 6-digit code (good for 10 minutes) through `services/verification.js`, and `services/email.js` sends it. `/login` refuses unverified accounts and sends a new code, and `/verify-email` checks the code and logs you in.
+- **A guard in front of almost everything.** Only signing up, verifying, logging in, logging out, `/api/session` and `/api/health` are open to everyone. Every other `/api` route sits behind `requireAuth`, which checks the signed cookie and tells the route who you are (`req.user`). The website never gets to say who you are.
 - **The database is the source of truth.** The website doesn't keep its own copy of games. `HoopsContext` asks the server for fresh data when you log in and every 10 seconds after that, so everyone sees the same feed.
 
 ### 2. What the database stores
@@ -226,6 +253,7 @@ This is an entity-relationship diagram of `schema.sql`.
 ```mermaid
 erDiagram
     users ||--o| user_profiles : "has"
+    users ||--o| email_verification_codes : "waits on"
     users ||--o{ matches : "hosts"
     users ||--o{ match_participants : "plays in"
     matches ||--o{ match_participants : "roster of"
@@ -242,6 +270,12 @@ erDiagram
         int id PK
         string email UK "UCLA emails only"
         string password "bcrypt hash"
+        boolean email_verified "must be true to log in"
+    }
+    email_verification_codes {
+        int user_id PK, FK
+        string code "6 digits"
+        timestamptz expires_at "10 minutes after sending"
     }
     user_profiles {
         int user_id PK, FK
@@ -292,6 +326,7 @@ erDiagram
 
 **What to notice:**
 
+- **Verification codes live in their own table.** Each user has at most one pending code in `email_verification_codes`. Asking for a new code replaces the old one, and the row is deleted once the code is used.
 - **Login data and profile data are separate.** `users` holds only what's needed to log in. Everything you can edit about yourself lives in `user_profiles`, so changing your profile never touches your password.
 - **The roster is its own table.** `match_participants` links players to games and records which team each player is on. A database rule (`UNIQUE (match_id, user_id)`) makes it impossible to be on the same game twice.
 - **Deleting cleans up after itself.** Every link uses `ON DELETE CASCADE`, so deleting a user or game removes their roster spots, invites and notifications too.
@@ -355,4 +390,4 @@ All three describe the same system from different angles:
 
 ## Tech stack
 
-React and Vite on the front end, Node.js and Express on the back end, and PostgreSQL for the database. Logins use signed cookies (JWT), passwords are hashed with bcrypt, and the tests use Playwright.
+React and Vite on the front end, Node.js and Express on the back end, and PostgreSQL for the database. Logins use signed cookies (JWT), passwords are hashed with bcrypt, verification emails go out through Nodemailer, and the tests use Playwright.
